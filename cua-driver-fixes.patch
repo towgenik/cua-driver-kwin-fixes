@@ -1,5 +1,5 @@
 diff --git a/libs/cua-driver/rust/Cargo.lock b/libs/cua-driver/rust/Cargo.lock
-index 40089fe..225cbd3 100644
+index 40089fe..5077a3d 100644
 --- a/libs/cua-driver/rust/Cargo.lock
 +++ b/libs/cua-driver/rust/Cargo.lock
 @@ -1208,7 +1208,7 @@ dependencies = [
@@ -7,7 +7,7 @@ index 40089fe..225cbd3 100644
  [[package]]
  name = "cua-cursor-motion"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.2"
++version = "0.76.5-nightly.20261217.3"
  dependencies = [
   "serde",
   "serde_json",
@@ -16,7 +16,7 @@ index 40089fe..225cbd3 100644
  [[package]]
  name = "cua-driver"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.2"
++version = "0.76.5-nightly.20261217.3"
  dependencies = [
   "aes",
   "anyhow",
@@ -25,7 +25,7 @@ index 40089fe..225cbd3 100644
  [[package]]
  name = "cua-driver-bindgen"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.2"
++version = "0.76.5-nightly.20261217.3"
  dependencies = [
   "cbindgen",
   "uniffi",
@@ -34,7 +34,7 @@ index 40089fe..225cbd3 100644
  [[package]]
  name = "cua-driver-contract"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.2"
++version = "0.76.5-nightly.20261217.3"
  dependencies = [
   "schemars",
   "serde",
@@ -43,7 +43,7 @@ index 40089fe..225cbd3 100644
  [[package]]
  name = "cua-driver-core"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.2"
++version = "0.76.5-nightly.20261217.3"
  dependencies = [
   "anyhow",
   "async-trait",
@@ -52,7 +52,7 @@ index 40089fe..225cbd3 100644
  [[package]]
  name = "cua-driver-e2e"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.2"
++version = "0.76.5-nightly.20261217.3"
  dependencies = [
   "base64",
   "core-foundation",
@@ -61,7 +61,7 @@ index 40089fe..225cbd3 100644
  [[package]]
  name = "cua-driver-sdk"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.2"
++version = "0.76.5-nightly.20261217.3"
  dependencies = [
   "async-trait",
   "core-foundation",
@@ -70,7 +70,7 @@ index 40089fe..225cbd3 100644
  [[package]]
  name = "cua-driver-testkit"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.2"
++version = "0.76.5-nightly.20261217.3"
  dependencies = [
   "arbitrary",
   "async-trait",
@@ -79,7 +79,7 @@ index 40089fe..225cbd3 100644
  [[package]]
  name = "cua-driver-uia"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.2"
++version = "0.76.5-nightly.20261217.3"
  dependencies = [
   "anyhow",
   "cua-driver-core",
@@ -88,7 +88,7 @@ index 40089fe..225cbd3 100644
  [[package]]
  name = "cursor-overlay"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.2"
++version = "0.76.5-nightly.20261217.3"
  dependencies = [
   "anyhow",
   "cua-cursor-motion",
@@ -97,7 +97,7 @@ index 40089fe..225cbd3 100644
  [[package]]
  name = "cursor-theme-cli"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.2"
++version = "0.76.5-nightly.20261217.3"
  dependencies = [
   "anyhow",
   "cursor-overlay",
@@ -106,7 +106,7 @@ index 40089fe..225cbd3 100644
  [[package]]
  name = "platform-linux"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.2"
++version = "0.76.5-nightly.20261217.3"
  dependencies = [
   "anyhow",
   "ashpd",
@@ -115,7 +115,7 @@ index 40089fe..225cbd3 100644
  [[package]]
  name = "platform-macos"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.2"
++version = "0.76.5-nightly.20261217.3"
  dependencies = [
   "anyhow",
   "async-trait",
@@ -124,12 +124,12 @@ index 40089fe..225cbd3 100644
  [[package]]
  name = "platform-windows"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.2"
++version = "0.76.5-nightly.20261217.3"
  dependencies = [
   "anyhow",
   "async-trait",
 diff --git a/libs/cua-driver/rust/Cargo.toml b/libs/cua-driver/rust/Cargo.toml
-index 69bc97a..933c359 100644
+index 69bc97a..ffb9060 100644
 --- a/libs/cua-driver/rust/Cargo.toml
 +++ b/libs/cua-driver/rust/Cargo.toml
 @@ -19,7 +19,7 @@ members = [
@@ -137,17 +137,17 @@ index 69bc97a..933c359 100644
  
  [workspace.package]
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.2"
++version = "0.76.5-nightly.20261217.3"
  edition = "2021"
  authors = ["trycua"]
  license = "MIT"
 diff --git a/libs/cua-driver/rust/VERSION b/libs/cua-driver/rust/VERSION
-index fadc736..a33049a 100644
+index fadc736..2102427 100644
 --- a/libs/cua-driver/rust/VERSION
 +++ b/libs/cua-driver/rust/VERSION
 @@ -1 +1 @@
 -0.76.4
-+0.76.5-nightly.20261217.2
++0.76.5-nightly.20261217.3
 diff --git a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs b/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
 index d211ed3..54ff158 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
@@ -789,7 +789,7 @@ index 7c3b157..c4ac3ad 100644
              .await
              .unwrap();
 diff --git a/libs/cua-driver/rust/crates/cua-driver/src/cli.rs b/libs/cua-driver/rust/crates/cua-driver/src/cli.rs
-index b3dd385..a988148 100644
+index b3dd385..5fc836e 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/src/cli.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver/src/cli.rs
 @@ -2939,6 +2939,28 @@ pub fn run_call(
@@ -821,6 +821,26 @@ index b3dd385..a988148 100644
          let named_session = args_for_daemon
              .get("session")
              .and_then(serde_json::Value::as_str)
+@@ -3999,12 +4021,18 @@ pub fn run_update_cmd(apply: bool, json: bool) {
+                     if daemon_was_running {
+                         #[cfg(target_os = "macos")]
+                         println!("The installer reloads an active Cua Driver LaunchAgent. If you started serve manually, restart it with your original flags and environment.");
+-                        #[cfg(not(target_os = "macos"))]
++                        #[cfg(target_os = "windows")]
+                         {
+                             println!();
+                             println!("A daemon was running before the install. Restart it to pick up the new binary:");
+                             println!("  cua-driver stop && cua-driver serve");
+                         }
++                        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
++                        {
++                            println!();
++                            println!("The installer restarts an active systemd user cua-driver unit automatically.");
++                            println!("If you started `cua-driver serve` manually, restart it with your original flags and environment.");
++                        }
+                     }
+                 }
+                 Ok(s) => {
 diff --git a/libs/cua-driver/rust/crates/cua-driver/src/release_source.rs b/libs/cua-driver/rust/crates/cua-driver/src/release_source.rs
 index f5a1e90..f732338 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/src/release_source.rs
