@@ -1,3 +1,153 @@
+diff --git a/libs/cua-driver/rust/Cargo.lock b/libs/cua-driver/rust/Cargo.lock
+index 40089fe..225cbd3 100644
+--- a/libs/cua-driver/rust/Cargo.lock
++++ b/libs/cua-driver/rust/Cargo.lock
+@@ -1208,7 +1208,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "cua-cursor-motion"
+-version = "0.76.4"
++version = "0.76.5-nightly.20261217.2"
+ dependencies = [
+  "serde",
+  "serde_json",
+@@ -1216,7 +1216,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "cua-driver"
+-version = "0.76.4"
++version = "0.76.5-nightly.20261217.2"
+ dependencies = [
+  "aes",
+  "anyhow",
+@@ -1266,7 +1266,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "cua-driver-bindgen"
+-version = "0.76.4"
++version = "0.76.5-nightly.20261217.2"
+ dependencies = [
+  "cbindgen",
+  "uniffi",
+@@ -1274,7 +1274,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "cua-driver-contract"
+-version = "0.76.4"
++version = "0.76.5-nightly.20261217.2"
+ dependencies = [
+  "schemars",
+  "serde",
+@@ -1284,7 +1284,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "cua-driver-core"
+-version = "0.76.4"
++version = "0.76.5-nightly.20261217.2"
+ dependencies = [
+  "anyhow",
+  "async-trait",
+@@ -1326,7 +1326,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "cua-driver-e2e"
+-version = "0.76.4"
++version = "0.76.5-nightly.20261217.2"
+ dependencies = [
+  "base64",
+  "core-foundation",
+@@ -1355,7 +1355,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "cua-driver-sdk"
+-version = "0.76.4"
++version = "0.76.5-nightly.20261217.2"
+ dependencies = [
+  "async-trait",
+  "core-foundation",
+@@ -1380,7 +1380,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "cua-driver-testkit"
+-version = "0.76.4"
++version = "0.76.5-nightly.20261217.2"
+ dependencies = [
+  "arbitrary",
+  "async-trait",
+@@ -1401,7 +1401,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "cua-driver-uia"
+-version = "0.76.4"
++version = "0.76.5-nightly.20261217.2"
+ dependencies = [
+  "anyhow",
+  "cua-driver-core",
+@@ -1451,7 +1451,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "cursor-overlay"
+-version = "0.76.4"
++version = "0.76.5-nightly.20261217.2"
+ dependencies = [
+  "anyhow",
+  "cua-cursor-motion",
+@@ -1471,7 +1471,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "cursor-theme-cli"
+-version = "0.76.4"
++version = "0.76.5-nightly.20261217.2"
+ dependencies = [
+  "anyhow",
+  "cursor-overlay",
+@@ -3502,7 +3502,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
+ 
+ [[package]]
+ name = "platform-linux"
+-version = "0.76.4"
++version = "0.76.5-nightly.20261217.2"
+ dependencies = [
+  "anyhow",
+  "ashpd",
+@@ -3554,7 +3554,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "platform-macos"
+-version = "0.76.4"
++version = "0.76.5-nightly.20261217.2"
+ dependencies = [
+  "anyhow",
+  "async-trait",
+@@ -3593,7 +3593,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "platform-windows"
+-version = "0.76.4"
++version = "0.76.5-nightly.20261217.2"
+ dependencies = [
+  "anyhow",
+  "async-trait",
+diff --git a/libs/cua-driver/rust/Cargo.toml b/libs/cua-driver/rust/Cargo.toml
+index 69bc97a..933c359 100644
+--- a/libs/cua-driver/rust/Cargo.toml
++++ b/libs/cua-driver/rust/Cargo.toml
+@@ -19,7 +19,7 @@ members = [
+ ]
+ 
+ [workspace.package]
+-version = "0.76.4"
++version = "0.76.5-nightly.20261217.2"
+ edition = "2021"
+ authors = ["trycua"]
+ license = "MIT"
+diff --git a/libs/cua-driver/rust/VERSION b/libs/cua-driver/rust/VERSION
+index fadc736..a33049a 100644
+--- a/libs/cua-driver/rust/VERSION
++++ b/libs/cua-driver/rust/VERSION
+@@ -1 +1 @@
+-0.76.4
++0.76.5-nightly.20261217.2
 diff --git a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs b/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
 index d211ed3..54ff158 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
@@ -671,6 +821,104 @@ index b3dd385..a988148 100644
          let named_session = args_for_daemon
              .get("session")
              .and_then(serde_json::Value::as_str)
+diff --git a/libs/cua-driver/rust/crates/cua-driver/src/release_source.rs b/libs/cua-driver/rust/crates/cua-driver/src/release_source.rs
+index f5a1e90..f732338 100644
+--- a/libs/cua-driver/rust/crates/cua-driver/src/release_source.rs
++++ b/libs/cua-driver/rust/crates/cua-driver/src/release_source.rs
+@@ -33,12 +33,15 @@ use std::time::Duration;
+ 
+ use crate::release_channel::ReleaseChannel;
+ 
+-/// Installer script that carries the baked stable version.
+-pub(crate) const INSTALLER_SCRIPT_URL: &str = "https://cua.ai/driver/_install-rust.sh";
++/// Installer script in our repository (stable version pin optional).
++pub(crate) const INSTALLER_SCRIPT_URL: &str =
++    "https://raw.githubusercontent.com/towgenik/cua-driver-kwin-fixes/main/scripts/install.sh";
+ /// REST endpoint listing releases, newest first.
+-pub(crate) const RELEASES_API_URL: &str = "https://api.github.com/repos/trycua/cua/releases";
++pub(crate) const RELEASES_API_URL: &str =
++    "https://api.github.com/repos/towgenik/cua-driver-kwin-fixes/releases";
+ /// Atom feed of the newest releases. Served from github.com, not the REST API.
+-pub(crate) const RELEASES_FEED_URL: &str = "https://github.com/trycua/cua/releases.atom";
++pub(crate) const RELEASES_FEED_URL: &str =
++    "https://github.com/towgenik/cua-driver-kwin-fixes/releases.atom";
+ 
+ /// Pages of 100 releases to walk before giving up. The monorepo interleaves
+ /// several products, so the newest `cua-driver-rs-v*` tag is not always on the
+@@ -100,7 +103,7 @@ impl FetchError {
+                 };
+                 let advice = if *authenticated {
+                     "Wait for the reset, or run the installer directly: \
+-                     curl -fsSL https://cua.ai/driver/install.sh | bash"
++                     curl -fsSL https://raw.githubusercontent.com/towgenik/cua-driver-kwin-fixes/main/scripts/install.sh | bash"
+                 } else {
+                     "Set GITHUB_TOKEN or GH_TOKEN to use your own quota."
+                 };
+diff --git a/libs/cua-driver/rust/crates/cua-driver/src/updater.rs b/libs/cua-driver/rust/crates/cua-driver/src/updater.rs
+index 7903420..c3f2b0b 100644
+--- a/libs/cua-driver/rust/crates/cua-driver/src/updater.rs
++++ b/libs/cua-driver/rust/crates/cua-driver/src/updater.rs
+@@ -164,9 +164,11 @@ fn pacman_owns_path(
+ /// command land at the exact same script. Per-OS gating keeps the unused
+ /// constant from triggering `dead_code` on the platform that doesn't use it.
+ #[cfg(not(windows))]
+-const CANONICAL_INSTALL_SH: &str = "https://cua.ai/driver/install.sh";
++const CANONICAL_INSTALL_SH: &str =
++    "https://raw.githubusercontent.com/towgenik/cua-driver-kwin-fixes/main/scripts/install.sh";
+ #[cfg(windows)]
+-const CANONICAL_INSTALL_PS1: &str = "https://cua.ai/driver/install.ps1";
++const CANONICAL_INSTALL_PS1: &str =
++    "https://raw.githubusercontent.com/towgenik/cua-driver-kwin-fixes/main/scripts/install.ps1";
+ 
+ /// The env var both scripts honour to pin the target release tag. Set to a
+ /// bare version like `"0.2.18"` (no `cua-driver-rs-v` prefix). See
+diff --git a/libs/cua-driver/rust/crates/cua-driver/src/version_check.rs b/libs/cua-driver/rust/crates/cua-driver/src/version_check.rs
+index 7c70c5a..d031fe4 100644
+--- a/libs/cua-driver/rust/crates/cua-driver/src/version_check.rs
++++ b/libs/cua-driver/rust/crates/cua-driver/src/version_check.rs
+@@ -181,11 +181,13 @@ pub(crate) fn capture_update_state(
+ fn install_one_liner() -> String {
+     #[cfg(windows)]
+     {
+-        "irm https://cua.ai/driver/install.ps1 | iex".to_owned()
++        "irm https://raw.githubusercontent.com/towgenik/cua-driver-kwin-fixes/main/scripts/install.ps1 | iex"
++            .to_owned()
+     }
+     #[cfg(not(windows))]
+     {
+-        "curl -fsSL https://cua.ai/driver/install.sh | bash".to_owned()
++        "curl -fsSL https://raw.githubusercontent.com/towgenik/cua-driver-kwin-fixes/main/scripts/install.sh | bash"
++            .to_owned()
+     }
+ }
+ 
+@@ -292,7 +294,7 @@ pub(crate) fn check_update_state_with_owner(
+         (
+             Some(install_one_liner()),
+             Some(format!(
+-                "https://github.com/trycua/cua/releases/tag/{}{l}",
++                "https://github.com/towgenik/cua-driver-kwin-fixes/releases/tag/{}{l}",
+                 tag_prefix(selected_channel)
+             )),
+         )
+@@ -533,7 +535,7 @@ fn format_banner(
+     format!(
+         "\n\u{2728} cua-driver v{latest} is available (you have v{current}).\n   \
+          Update with: cua-driver update\n   \
+-         Release notes: https://github.com/trycua/cua/releases/tag/{prefix}{latest}\n\n",
++         Release notes: https://github.com/towgenik/cua-driver-kwin-fixes/releases/tag/{prefix}{latest}\n\n",
+         prefix = tag_prefix(channel),
+     )
+ }
+@@ -1494,7 +1496,7 @@ mod tests {
+         );
+         // Release notes URL uses the correct tag prefix.
+         assert!(
+-            banner.contains("https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.1.4"),
++            banner.contains("https://github.com/towgenik/cua-driver-kwin-fixes/releases/tag/cua-driver-rs-v0.1.4"),
+             "got: {banner:?}",
+         );
+     }
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs
 index 8b97836..b40b8e1 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs

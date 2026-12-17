@@ -224,3 +224,17 @@ Evidence screenshots: `/tmp/opencode/qa-cutover/step5.png` (Level 52), `step6.pn
   feature is enabled and first prompt appeared. OBS remains the verified fallback for whole-screen proof.
 - `run_script` `capture_desktop` internally invokes capped get_desktop_state; coordinate mapping note applies,
   and `capture_id` corresponds to the lossless PNG underlying the same dimensions when JPEG output is used.
+
+## 6. Update channel (follow-up)
+
+The patched `cua-driver check-update` / `cua-driver update --apply` paths now target this repository
+(`towgenik/cua-driver-kwin-fixes`) instead of upstream `trycua/cua`:
+
+- release discovery reads `api.github.com/repos/towgenik/cua-driver-kwin-fixes/releases` (nightly/stable
+  tag prefixes unchanged) and the repo's releases.atom feed;
+- `update --apply` fetches `scripts/install.sh` from this repo's `main` branch and passes the selected
+  release version; the installer verifies `SHA256SUMS`, stages the binary into
+  `~/.cua-driver/packages/releases/<version>-<target>/`, atomically swaps `current`, updates
+  `~/.local/bin/cua-driver`, and restarts the active `app-ai.cua.driver.service` unit;
+- release assets are built with `scripts/make-release-asset.sh`
+  (`cua-driver-rs-<version>-linux-x86_64-binary.tar.gz` + `SHA256SUMS`).

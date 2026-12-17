@@ -28,6 +28,8 @@ This repository contains a single patch, helper scripts, and build/install tooli
 ```
 cua-driver-fixes.patch        # patch against the upstream tag (tracked files only)
 scripts/build-from-source.sh  # clone upstream sparse + apply patch + release build
+scripts/install.sh            # update/install from this repo's GitHub Releases
+scripts/make-release-asset.sh # build cua-driver-rs-<version>-linux-x86_64-binary.tar.gz + SHA256SUMS
 scripts/stage_release.sh      # copy built binary into ~/.cua-driver/packages and swap current
 scripts/uinput_key.py         # direct /dev/uinput virtual keyboard with explicit hold_ms
 scripts/ydotool_key.py        # ydotool wrapper with explicit hold_ms
@@ -72,7 +74,7 @@ Verify the built binary:
 ./scripts/stage_release.sh ./target/release/cua-driver
 ```
 
-The stage script copies the binary plus `cua-cursor-theme`/`wayland-helper` from the current release into `~/.cua-driver/packages/releases/0.76.4-cua-fix.20261217-x86_64-unknown-linux-gnu/` and atomically repoints `~/.cua-driver/packages/current`.
+The stage script copies the binary plus `cua-cursor-theme`/`wayland-helper` from the current release into `~/.cua-driver/packages/releases/0.76.5-nightly.20261217.2-x86_64-unknown-linux-gnu/` and atomically repoints `~/.cua-driver/packages/current`.
 
 For daemon persistence and KDE portal token stability, use a systemd user unit named `app-ai.cua.driver.service` matching `~/.local/share/applications/ai.cua.driver.desktop` (`Name=Cua Driver`):
 
@@ -97,7 +99,33 @@ X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
 
 On the first input under a new portal `app_id`, KDE shows **"Remote Control Requested — Allow Cua Driver to gain remote control privileges?"**; tick "Allow the application to do this without asking next time" and choose Allow once. The restore token in `~/.config/cua-driver/libei-persistent.token` is then scoped to `ai.cua.driver` and survives future restarts of the same unit without a prompt. Starting the daemon from a terminal instead gives it `app_id=org.kde.konsole` and will not match that token.
 
-> Note: this local build reports version `0.76.4` (the workspace version at the tag). Do not run `cua-driver update --apply` on the patched install; it would replace the binary with stock upstream.
+> The patched build reports its own release version (`0.76.5-nightly.20261217.2` in the latest release) and its `check-update` / `update --apply` paths point at `towgenik/cua-driver-kwin-fixes` rather than `trycua/cua`. See **Updating** below.
+
+## Updating
+
+`cua-driver check-update` and `cua-driver update --apply` are patched to update from this repository:
+
+- **Release discovery:** `https://api.github.com/repos/towgenik/cua-driver-kwin-fixes/releases` (and the repo's releases.atom feed). Use the saved channel (`nightly` or `stable`); nightly tags follow `nightly-cua-driver-rs-v<X.Y.Z>-nightly.YYYYMMDD.N`, stable tags follow `cua-driver-rs-v<X.Y.Z>`.
+- **Installer:** `https://raw.githubusercontent.com/towgenik/cua-driver-kwin-fixes/main/scripts/install.sh` (fetched and piped to bash by `update --apply` with `CUA_DRIVER_RS_VERSION=<version>`).
+- **Release assets:** `cua-driver-rs-<version>-linux-x86_64-binary.tar.gz` containing `cua-driver`, `cua-cursor-theme`, and `wayland-helper/`, plus `SHA256SUMS`.
+- The custom installer verifies `SHA256SUMS`, stages into `~/.cua-driver/packages/releases/<version>-<target>/`, atomically swaps `~/.cua-driver/packages/current`, links `~/.local/bin/cua-driver`, and restarts an active `app-ai.cua.driver.service` (or `cua-driver.service`) user unit. `KillMode=process` keeps launched apps such as Ruffle alive across the restart.
+
+```bash
+cua-driver check-update --no-cache     # checks towgenik/cua-driver-kwin-fixes releases
+cua-driver update --apply              # downloads, verifies, installs, and restarts the unit
+```
+
+To publish a new release of the custom driver:
+
+```bash
+./scripts/build-from-source.sh
+./scripts/make-release-asset.sh ./target/release/cua-driver <version> /tmp/cua-release
+TAG="nightly-cua-driver-rs-v<version>"   # or cua-driver-rs-v<version> for stable
+gh release create "$TAG" /tmp/cua-release --repo towgenik/cua-driver-kwin-fixes \
+  --title "cua-driver <version> (KWin fixes)" --prerelease
+```
+
+The tag's version must be greater than the installed binary's `--version` for `check-update` to report an update.
 
 ## Usage examples
 
