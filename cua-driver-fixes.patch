@@ -149,7 +149,7 @@ index fadc736..2102427 100644
 -0.76.4
 +0.76.5-nightly.20261217.3
 diff --git a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs b/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
-index d211ed3..54ff158 100644
+index d211ed3..4b3abe7 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
 @@ -591,7 +591,7 @@ pub struct GetDesktopStateInput {
@@ -182,7 +182,7 @@ index d211ed3..54ff158 100644
  }
  
 +fn key_hold_ms_schema(_: &mut SchemaGenerator) -> Schema {
-+    json_schema!({ "type": "integer", "minimum": 0, "maximum": 5000 })
++    json_schema!({ "type": "integer", "minimum": 0, "maximum": 30000 })
 +}
 +
 +fn text_hold_ms_schema(_: &mut SchemaGenerator) -> Schema {
@@ -260,6 +260,19 @@ index d211ed3..54ff158 100644
  }
  
  impl ToolInput for HotkeyInput {
+diff --git a/libs/cua-driver/rust/crates/cua-driver-contract/src/lib.rs b/libs/cua-driver/rust/crates/cua-driver-contract/src/lib.rs
+index d240799..f33463a 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-contract/src/lib.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-contract/src/lib.rs
+@@ -122,6 +122,8 @@ pub const ACTION_RESULT_TOOLS: &[&str] = &[
+     "type_text_chars",
+     "press_key",
+     "hotkey",
++    "key_down",
++    "key_up",
+     "set_value",
+     "set_window_frame",
+     "invoke_menu",
 diff --git a/libs/cua-driver/rust/crates/cua-driver-contract/src/outputs.rs b/libs/cua-driver/rust/crates/cua-driver-contract/src/outputs.rs
 index 84935a4..1b8560c 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-contract/src/outputs.rs
@@ -275,17 +288,113 @@ index 84935a4..1b8560c 100644
          }
          match &self.agent_overlay_capture {
              Some(report) => report.validate(),
+diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/action_record.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/action_record.rs
+index 7c92fce..d8b125d 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-core/src/action_record.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-core/src/action_record.rs
+@@ -859,7 +859,7 @@ fn transport_from_legacy(
+         }
+         "" if matches!(
+             tool_name,
+-            "type_text" | "type_text_chars" | "press_key" | "hotkey"
++            "type_text" | "type_text_chars" | "press_key" | "hotkey" | "key_down" | "key_up"
+         ) =>
+         {
+             if cfg!(target_os = "macos") {
+diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/authorization.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/authorization.rs
+index a18c736..7c22ada 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-core/src/authorization.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-core/src/authorization.rs
+@@ -284,6 +284,8 @@ const DESKTOP_INPUT_OPERATIONS: &[&str] = &[
+     "type_text_chars",
+     "press_key",
+     "hotkey",
++    "key_down",
++    "key_up",
+     "set_value",
+     "bring_to_front",
+     "set_window_frame",
+@@ -397,6 +399,8 @@ const OS_SECURITY_PROMPT_OPERATIONS: &[&str] = &[
+     "type_text_chars",
+     "press_key",
+     "hotkey",
++    "key_down",
++    "key_up",
+     "set_value",
+     "invoke_menu",
+ ];
+@@ -934,6 +938,8 @@ pub fn advertised_risk_for(tool: &str) -> RiskAssessment {
+         | "type_text_chars"
+         | "press_key"
+         | "hotkey"
++        | "key_down"
++        | "key_up"
+         | "set_value"
+         | "run_steps"
+         | "run_script"
+diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/batch_tools.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/batch_tools.rs
+index a733174..b192663 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-core/src/batch_tools.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-core/src/batch_tools.rs
+@@ -41,6 +41,8 @@ pub const BATCHABLE_TOOLS: &[&str] = &[
+     "type_text",
+     "press_key",
+     "hotkey",
++    "key_down",
++    "key_up",
+     "scroll",
+     "drag",
+     "move_cursor",
+diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/capture_scope.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/capture_scope.rs
+index be93d59..f616e20 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-core/src/capture_scope.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-core/src/capture_scope.rs
+@@ -162,6 +162,10 @@ fn tool_scope(tool_name: &str, args: &Value) -> ToolScope {
+         // retained by a prior button-down; neither implements desktop scope.
+         return ToolScope::Window;
+     }
++    if matches!(tool_name, "key_down" | "key_up") {
++        // Explicit key holds are desktop-scope only (focused surface).
++        return ToolScope::Desktop;
++    }
+     if is_scoped_action(tool_name) {
+         let explicit_desktop = args.get("scope").and_then(Value::as_str) == Some("desktop");
+         let has_window_target = args.get("pid").is_some()
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/desktop_capture_scale.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/desktop_capture_scale.rs
-index 3a019c3..6b33ad6 100644
+index 3a019c3..cbf2732 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/desktop_capture_scale.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/desktop_capture_scale.rs
-@@ -18,9 +18,22 @@ use serde_json::Value;
+@@ -16,11 +16,46 @@
+ 
+ use serde_json::Value;
  use std::collections::HashMap;
++use std::future::Future;
  use std::sync::{Mutex, OnceLock};
  
 -/// Per-session `(x, y)` factors from capped-image pixels to uncapped pixels.
 -fn scales() -> &'static Mutex<HashMap<String, (f64, f64)>> {
 -    static SCALES: OnceLock<Mutex<HashMap<String, (f64, f64)>>> = OnceLock::new();
++tokio::task_local! {
++    /// Marks the current dispatch task as an internal capture whose pixels are
++    /// returned to the caller in an explicit coordinate frame (for example
++    /// `run_script`'s `cua.captureDesktop`). Such captures must not overwrite
++    /// the session's persistent capped-screenshot coordinate mapping: the
++    /// caller never received a capped `get_desktop_state` image to read desktop
++    /// action coordinates from.
++    static SKIP_CAP_RECORDING: ();
++}
++
++/// Run a nested registry dispatch with desktop cap recording suppressed.
++pub async fn without_cap_recording<F: Future>(future: F) -> F::Output {
++    SKIP_CAP_RECORDING.scope((), future).await
++}
++
++/// Whether the current dispatch is an internal capture that must not alter
++/// the session's persistent desktop coordinate cap.
++pub fn cap_recording_suppressed() -> bool {
++    SKIP_CAP_RECORDING.try_with(|_| ()).is_ok()
++}
++
 +/// One session's capped capture: factors from capped-image pixels to native
 +/// action-frame pixels, plus both sets of dimensions so points can be mapped
 +/// per coordinate pair.
@@ -305,7 +414,13 @@ index 3a019c3..6b33ad6 100644
      SCALES.get_or_init(|| Mutex::new(HashMap::new()))
  }
  
-@@ -36,21 +49,27 @@ pub fn record_desktop_state(args: &Value, structured: Option<&Value>) {
+@@ -33,24 +68,33 @@ fn session_key(args: &Value) -> Option<&str> {
+ /// `get_desktop_state`: the latest capture defines the frame of the pixels
+ /// the caller reads next.
+ pub fn record_desktop_state(args: &Value, structured: Option<&Value>) {
++    if cap_recording_suppressed() {
++        return;
++    }
      let Some(key) = session_key(args) else {
          return;
      };
@@ -346,7 +461,7 @@ index 3a019c3..6b33ad6 100644
          }
          _ => {
              scales.remove(key);
-@@ -63,8 +82,38 @@ pub fn forget_session(session: &str) {
+@@ -63,8 +107,38 @@ pub fn forget_session(session: &str) {
      scales().lock().unwrap().remove(session);
  }
  
@@ -387,7 +502,7 @@ index 3a019c3..6b33ad6 100644
  
  /// Scale a desktop-scope action's coordinates from the session's capped
  /// desktop image back to the uncapped one. No-op without a recorded cap, for
-@@ -78,15 +127,11 @@ pub fn map_desktop_args(args: &mut Value) {
+@@ -78,15 +152,11 @@ pub fn map_desktop_args(args: &mut Value) {
      let Some(key) = session_key(args) else {
          return;
      };
@@ -406,7 +521,7 @@ index 3a019c3..6b33ad6 100644
      }
  }
  
-@@ -130,6 +175,39 @@ mod tests {
+@@ -130,6 +200,75 @@ mod tests {
          assert_eq!(other["x"], 100);
      }
  
@@ -441,6 +556,42 @@ index 3a019c3..6b33ad6 100644
 +        map_desktop_args(&mut drag);
 +        assert!((drag["from_x"].as_f64().unwrap() - 100.0 * 1920.0 / 853.0).abs() < 0.01);
 +        assert_eq!(drag["to_y"].as_f64(), Some(1482.0));
++    }
++
++    #[tokio::test]
++    async fn scoped_internal_capture_does_not_mutate_the_session_cap() {
++        let session = json!({"_session_id": "cap-test-internal"});
++        record_desktop_state(
++            &session,
++            Some(&json!({
++                "screenshot_width": 960, "screenshot_height": 540,
++                "screenshot_original_width": 1920, "screenshot_original_height": 1080
++            })),
++        );
++        // An internal capture (run_script captureDesktop/captureRegion) must
++        // neither replace nor clear the session's direct-capture cap.
++        without_cap_recording(async {
++            record_desktop_state(
++                &session,
++                Some(&json!({
++                    "screenshot_width": 683, "screenshot_height": 768,
++                    "screenshot_original_width": 1920, "screenshot_original_height": 2160
++                })),
++            );
++            record_desktop_state(
++                &session,
++                Some(&json!({
++                    "screenshot_width": 1920, "screenshot_height": 2160
++                })),
++            );
++        })
++        .await;
++        let mut click = json!({"_session_id": "cap-test-internal", "scope": "desktop", "x": 100, "y": 50});
++        map_desktop_args(&mut click);
++        assert_eq!(
++            (click["x"].as_f64(), click["y"].as_f64()),
++            (Some(200.0), Some(100.0))
++        );
 +    }
 +
      #[test]
@@ -495,11 +646,43 @@ index cc67aed..c9172ee 100644
          // Cursor sampler always runs alongside video. Cheap (30 Hz
          // GetCursorPos / CGEventGetLocation poll) and the renderer
          // wants the data for smooth pan-between-clicks. When video is
+diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/recovery_hint.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/recovery_hint.rs
+index 63ff586..38357f3 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-core/src/recovery_hint.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-core/src/recovery_hint.rs
+@@ -1067,6 +1067,8 @@ const ACTION_TOOLS: &[&str] = &[
+     "type_text_chars",
+     "press_key",
+     "hotkey",
++    "key_down",
++    "key_up",
+     "set_value",
+     "set_window_frame",
+     "invoke_menu",
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool.rs
-index 939a506..6d0e04b 100644
+index 939a506..9e46fa3 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool.rs
-@@ -72,6 +72,7 @@ const READ_TOOLS: &[&str] = &[
+@@ -25,7 +25,7 @@
+ 
+ use std::sync::{
+     atomic::{AtomicBool, Ordering},
+-    Arc, OnceLock,
++    Arc, Mutex, OnceLock,
+ };
+ use std::time::{Duration, Instant};
+ 
+@@ -59,6 +59,9 @@ pub const DEFAULT_MAX_CALLS: u32 = 100;
+ pub const MAX_MAX_CALLS: u32 = 500;
+ pub const MAX_SCRIPT_BYTES: usize = 64 * 1024;
+ const MEMORY_BYTES: usize = 32 * 1024 * 1024;
++/// Largest raw pixel buffer one capture_region reply may copy into QuickJS.
++/// Leaves headroom under MEMORY_BYTES for the runtime, metadata and analysis.
++const MAX_RAW_CAPTURE_BYTES: usize = 20 * 1024 * 1024;
+ const STACK_BYTES: usize = 1024 * 1024;
+ const THREAD_STACK_BYTES: usize = 16 * 1024 * 1024;
+ const RETURN_TEXT_LIMIT: usize = 8_000;
+@@ -72,6 +75,7 @@ const READ_TOOLS: &[&str] = &[
      "launch_app",
      "list_apps",
      "list_windows",
@@ -507,42 +690,147 @@ index 939a506..6d0e04b 100644
      "get_window_state",
      "verify_state",
      "zoom",
-@@ -183,7 +184,10 @@ impl Tool for RunScriptTool {
+@@ -182,8 +186,21 @@ impl Tool for RunScriptTool {
+                 element_token string, a row number from this app's last getState(), or [x, y] \
                  window pixels.\n\
                  - `cua.call(tool, args)` for any other allowed tool: click, double_click, \
-                 right_click, set_value, type_text, press_key, hotkey, scroll, drag, \
+-                right_click, set_value, type_text, press_key, hotkey, scroll, drag, \
 -                launch_app, list_apps, list_windows, get_window_state, verify_state, zoom.\n\
-+                launch_app, list_apps, list_windows, get_desktop_state, get_window_state, \
-+                verify_state, zoom, capture_desktop. `cua.captureDesktop({max_image_dimension?, \
++                right_click, set_value, type_text, press_key, hotkey, key_down, key_up, \
++                scroll, drag, launch_app, list_apps, list_windows, get_desktop_state, get_window_state, \
++                verify_state, zoom, capture_desktop, capture_region. `cua.captureDesktop({max_image_dimension?, \
 +                region?})` returns a compact RGBA pixel grid (pixels_b64, decode with \
-+                cua.decodeBase64) for in-script pixel watchers without attaching a PNG.\n\
++                cua.decodeBase64) for in-script pixel watchers without attaching a PNG. \
++                `cua.captureRegion({region?, max_image_dimension?, pixel_format?})` crops \
++                uncapped desktop-action-frame pixels at native resolution (or caps only the \
++                ROI), returns `pixels` as a Uint8Array with width/height/origin/scale/stride \
++                metadata (pixel_format rgb|rgba|gray), and never alters desktop coordinate \
++                mapping. Use it for tiny targets or fast pixel checks. \
++                For simultaneous key holds in one script: `await cua.keyDown(\"a\"); \
++                await cua.keyDown(\"w\"); await cua.sleep(400); await cua.keyUp(\"w\"); \
++                await cua.keyUp(\"a\")`, or `cua.pressKey(\"w\", {hold_ms:150})` while \
++                another key is held. Held keys are desktop-scope, auto-release after \
++                max_hold_ms (default 30s) and on session end.\n\
                  A failed driver call throws a CuaError (catch it to recover). Every call goes \
                  through the same session, permission and approval checks as a direct call.\n\n\
                  Limits: `timeout_ms` wall time (default 30000, max 120000), `max_calls` driver \
-@@ -459,7 +463,22 @@ impl<'a> Api<'a> {
+@@ -342,18 +359,27 @@ async fn run(registry: &ToolRegistry, request: Request) -> ToolResult {
+     };
+     let script = request.script.clone();
+     let engine_cancel = cancel.clone();
++    let binary_slot: Arc<Mutex<Option<Vec<u8>>>> = Arc::new(Mutex::new(None));
++    let engine_binary = binary_slot.clone();
+     let spawned = std::thread::Builder::new()
+         .name("cua-run-script".into())
+         .stack_size(THREAD_STACK_BYTES)
+         .spawn(move || {
+-            let outcome = engine::run(&script, platform(), limits, engine_cancel, call_tx);
++            let outcome = engine::run(
++                &script,
++                platform(),
++                limits,
++                engine_cancel,
++                call_tx,
++                engine_binary,
++            );
+             let _ = done_tx.send(outcome);
+         });
+     if let Err(error) = spawned {
+         return ToolResult::error(format!("run_script could not start its engine: {error}"));
+     }
+ 
+-    let mut api = Api::new(registry, request.session.clone(), deadline);
++    let mut api = Api::new(registry, request.session.clone(), deadline, binary_slot);
+     let mut log: Vec<CallRecord> = Vec::new();
+     let hard_stop = deadline + SHUTDOWN_GRACE;
+     let outcome = loop {
+@@ -386,6 +412,7 @@ async fn run(registry: &ToolRegistry, request: Request) -> ToolResult {
+             }
+         }
+     };
++    api.release_script_keys().await;
+     render(
+         outcome,
+         log,
+@@ -402,16 +429,25 @@ struct Api<'a> {
+     session: Option<String>,
+     deadline: Instant,
+     images: Vec<Content>,
++    binary_slot: Arc<Mutex<Option<Vec<u8>>>>,
++    script_held_keys: Vec<String>,
+ }
+ 
+ impl<'a> Api<'a> {
+-    fn new(registry: &'a ToolRegistry, session: Option<String>, deadline: Instant) -> Self {
++    fn new(
++        registry: &'a ToolRegistry,
++        session: Option<String>,
++        deadline: Instant,
++        binary_slot: Arc<Mutex<Option<Vec<u8>>>>,
++    ) -> Self {
+         Self {
+             registry,
+             locator: Locator::new(registry, session.clone(), deadline),
+             session,
+             deadline,
+             images: Vec::new(),
++            binary_slot,
++            script_held_keys: Vec::new(),
+         }
+     }
+ 
+@@ -459,7 +495,50 @@ impl<'a> Api<'a> {
              "get_app" => self.get_app(args).await,
              "find" => self.find(args).await,
              "wait_for" => self.wait_for(args).await,
 +            "capture_desktop" => self.capture_desktop(args).await,
++            "capture_region" => self.capture_region(args).await,
++            "key_down" => {
++                let key = args
++                    .get("key")
++                    .and_then(Value::as_str)
++                    .map(str::to_lowercase);
++                let result = self.act("key_down", args).await;
++                if result.is_ok() {
++                    if let Some(key) = key {
++                        self.script_held_keys.push(key);
++                    }
++                }
++                result
++            }
++            "key_up" => {
++                let all = args.get("all").and_then(Value::as_bool) == Some(true);
++                let key = args
++                    .get("key")
++                    .and_then(Value::as_str)
++                    .map(str::to_lowercase);
++                let result = self.act("key_up", args).await;
++                if result.is_ok() {
++                    if all {
++                        self.script_held_keys.clear();
++                    } else if let Some(key) = key {
++                        self.script_held_keys.retain(|held| held != &key);
++                    }
++                }
++                result
++            }
              tool if BATCHABLE_TOOLS.contains(&tool) => self.act(tool, args).await,
 +            // A script has no filesystem: let it capture the desktop for its
 +            // own metadata / final image, but never write a file from inside
 +            // the sandbox. (The image content is attached to the run_script
 +            // result by Api::invoke, up to the last two images.)
 +            "get_desktop_state" if args.contains_key("screenshot_out_file") => Err(HostError::new(
-+                "get_desktop_state inside run_script cannot use screenshot_out_file; \
-+                 omit it to return the image with the run_script result",
++                "get_desktop_state inside run_script cannot use screenshot_out_file (scripts have no filesystem); omit it to attach the image to the run_script result, use cua.captureDesktop()/cua.captureRegion() for in-script pixels, or call get_desktop_state directly outside run_script to write a file",
 +                "invalid_args",
 +            )),
 +            "get_window_state" if args.contains_key("screenshot_out_file") => Err(HostError::new(
-+                "get_window_state inside run_script cannot use screenshot_out_file; \
-+                 omit it to return the image with the run_script result",
++                "get_window_state inside run_script cannot use screenshot_out_file (scripts have no filesystem); omit it to attach the image to the run_script result, or call get_window_state directly outside run_script to write a file",
 +                "invalid_args",
 +            )),
              tool if READ_TOOLS.contains(&tool) => self.invoke(tool, args).await,
              other => Err(HostError::new(
                  format!(
-@@ -537,6 +556,158 @@ impl<'a> Api<'a> {
+@@ -537,6 +616,414 @@ impl<'a> Api<'a> {
          Ok(value)
      }
  
@@ -607,10 +895,16 @@ index 939a506..6d0e04b 100644
 +        if let Some(session) = &self.session {
 +            tool_args.insert("session".into(), json!(session));
 +        }
-+        let result = self
-+            .registry
-+            .invoke("get_desktop_state", Value::Object(tool_args))
-+            .await;
++        // An in-script capture returns its pixels with explicit mapping
++        // metadata; it is not a capped get_desktop_state image the script then
++        // reads desktop-scope action coordinates from. Suppress the session
++        // cap update so taking a screenshot inside run_script can never
++        // rescale later desktop-scope clicks in the same session.
++        let result = crate::desktop_capture_scale::without_cap_recording(
++            self.registry
++                .invoke("get_desktop_state", Value::Object(tool_args)),
++        )
++        .await;
 +        if result.is_error == Some(true) {
 +            let code = result
 +                .structured_content
@@ -692,19 +986,309 @@ index 939a506..6d0e04b 100644
 +            "screen_height": structured["screen_height"],
 +            "scale_factor": structured["scale_factor"],
 +            "frame_scale": structured["frame_scale"],
++            "frame_scale_x": structured["frame_scale_x"],
++            "frame_scale_y": structured["frame_scale_y"],
++            "screenshot_original_width": structured.get("screenshot_original_width").cloned().unwrap_or(Value::Null),
++            "screenshot_original_height": structured.get("screenshot_original_height").cloned().unwrap_or(Value::Null),
++            "monitors": structured.get("monitors").cloned().unwrap_or(Value::Null),
 +            "capture_id": structured["capture_id"],
 +            "format": "rgba",
 +            "pixels_b64": pixels_b64,
 +        }))
 +    }
 +
++    /// Capture a native desktop region in uncapped desktop/action-frame
++    /// pixels (the same coordinates as `get_desktop_state` at
++    /// max_image_dimension:0 and desktop-scope actions). The region is cropped
++    /// from a full-resolution capture before any optional ROI-only resize, and
++    /// raw pixels are returned as a binary ArrayBuffer to the script via
++    /// `__host_binary` (no base64 amplification). Does not alter the session's
++    /// persistent capped-screenshot mapping.
++    async fn capture_region(
++        &mut self,
++        mut args: Map<String, Value>,
++    ) -> Result<Value, HostError> {
++        for key in args.keys() {
++            if !matches!(
++                key.as_str(),
++                "region" | "max_image_dimension" | "pixel_format"
++            ) {
++                return Err(HostError::new(
++                    format!("capture_region does not accept `{key}`"),
++                    "invalid_args",
++                ));
++            }
++        }
++        let pixel_format = match args.remove("pixel_format") {
++            None | Some(Value::Null) => "rgb".to_owned(),
++            Some(Value::String(value)) if matches!(value.as_str(), "rgb" | "rgba" | "gray") => {
++                value
++            }
++            Some(_) => {
++                return Err(HostError::new(
++                    "capture_region.pixel_format must be one of: rgb, rgba, gray",
++                    "invalid_args",
++                ))
++            }
++        };
++        let max_dim = match args.remove("max_image_dimension") {
++            None | Some(Value::Null) => 0u32,
++            Some(value) => match value.as_u64() {
++                Some(n) if n <= 8192 => n as u32,
++                _ => {
++                    return Err(HostError::new(
++                        "capture_region.max_image_dimension must be an integer 0..8192",
++                        "invalid_args",
++                    ))
++                }
++            },
++        };
++        let region = args.remove("region");
++        let region_fields = match region {
++            None | Some(Value::Null) => None,
++            Some(Value::Object(map)) => {
++                let mut vals = [None; 4];
++                for (slot, key) in vals.iter_mut().zip(["x", "y", "width", "height"]) {
++                    if let Some(value) = map.get(key) {
++                        match value.as_u64() {
++                            Some(n) => *slot = Some(n),
++                            None => {
++                                return Err(HostError::new(
++                                    format!(
++                                        "capture_region.region.{key} must be a nonnegative integer"
++                                    ),
++                                    "invalid_args",
++                                ))
++                            }
++                        }
++                    }
++                }
++                if map
++                    .keys()
++                    .any(|k| !matches!(k.as_str(), "x" | "y" | "width" | "height"))
++                {
++                    return Err(HostError::new(
++                        "capture_region.region accepts only x, y, width, height",
++                        "invalid_args",
++                    ));
++                }
++                Some(vals)
++            }
++            Some(_) => {
++                return Err(HostError::new(
++                    "capture_region.region must be an object {x,y,width,height}",
++                    "invalid_args",
++                ))
++            }
++        };
++
++        let mut tool_args = Map::new();
++        tool_args.insert("max_image_dimension".into(), json!(0));
++        if let Some(session) = &self.session {
++            tool_args.insert("session".into(), json!(session));
++        }
++        let result = crate::desktop_capture_scale::without_cap_recording(
++            self.registry
++                .invoke("get_desktop_state", Value::Object(tool_args)),
++        )
++        .await;
++        if result.is_error == Some(true) {
++            let code = result
++                .structured_content
++                .as_ref()
++                .and_then(|v| v.get("code"))
++                .and_then(Value::as_str)
++                .unwrap_or("tool_error");
++            let message = result
++                .content
++                .iter()
++                .find_map(|c| match c {
++                    Content::Text { text, .. } => Some(text.clone()),
++                    _ => None,
++                })
++                .unwrap_or_else(|| "get_desktop_state failed".into());
++            return Err(HostError::new(clip(&message, 500), code));
++        }
++        let structured = result
++            .structured_content
++            .clone()
++            .unwrap_or_else(|| json!({}));
++        let image_b64 = result
++            .content
++            .iter()
++            .find_map(|c| match c {
++                Content::Image { data, .. } => Some(data),
++                _ => None,
++            })
++            .ok_or_else(|| HostError::new("get_desktop_state returned no image", "tool_error"))?;
++        use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
++        let bytes = B64
++            .decode(image_b64.as_bytes())
++            .map_err(|e| HostError::new(format!("capture image decode: {e}"), "tool_error"))?;
++        let decoded = image::load_from_memory(&bytes)
++            .map_err(|e| HostError::new(format!("capture image decode: {e}"), "tool_error"))?;
++        let (frame_w, frame_h) = (decoded.width(), decoded.height());
++        let (origin_x, origin_y, source_w, source_h) = if let Some(fields) = region_fields {
++            let [rx, ry, rw, rh] = fields;
++            let x = rx.unwrap_or(0);
++            let y = ry.unwrap_or(0);
++            if x >= u64::from(frame_w) || y >= u64::from(frame_h) {
++                return Err(HostError::new(
++                    format!(
++                        "capture_region.region origin ({x},{y}) is outside the desktop frame {frame_w}x{frame_h}"
++                    ),
++                    "invalid_args",
++                ));
++            }
++            let w = rw.unwrap_or(u64::from(frame_w) - x);
++            let h = rh.unwrap_or(u64::from(frame_h) - y);
++            if w == 0
++                || h == 0
++                || x + w > u64::from(frame_w)
++                || y + h > u64::from(frame_h)
++            {
++                return Err(HostError::new(
++                    format!(
++                        "capture_region.region ({x},{y} {w}x{h}) must be non-empty and inside the desktop frame {frame_w}x{frame_h}"
++                    ),
++                    "invalid_args",
++                ));
++            }
++            (x as u32, y as u32, w as u32, h as u32)
++        } else {
++            (0, 0, frame_w, frame_h)
++        };
++        let cropped = decoded.crop_imm(origin_x, origin_y, source_w, source_h);
++        let (out_w, out_h) = if max_dim > 0 && source_w.max(source_h) > max_dim {
++            let scale = f64::from(max_dim) / f64::from(source_w.max(source_h));
++            (
++                ((f64::from(source_w) * scale).round() as u32).max(1),
++                ((f64::from(source_h) * scale).round() as u32).max(1),
++            )
++        } else {
++            (source_w, source_h)
++        };
++        let resized = if (out_w, out_h) != (source_w, source_h) {
++            cropped.resize_exact(out_w, out_h, image::imageops::FilterType::Lanczos3)
++        } else {
++            cropped
++        };
++        let (channels, pixels) = match pixel_format.as_str() {
++            "rgba" => {
++                let img = resized.to_rgba8();
++                (4usize, img.into_raw())
++            }
++            "rgb" => {
++                let img = resized.to_rgb8();
++                (3usize, img.into_raw())
++            }
++            _ => {
++                let img = resized.to_luma8();
++                (1usize, img.into_raw())
++            }
++        };
++        let expected = (out_w as usize)
++            .saturating_mul(out_h as usize)
++            .saturating_mul(channels);
++        if pixels.len() != expected {
++            return Err(HostError::new(
++                format!(
++                    "capture_region produced {} bytes for {}x{} {} (expected {})",
++                    pixels.len(), out_w, out_h, pixel_format, expected
++                ),
++                "tool_error",
++            ));
++        }
++        if pixels.len() > MAX_RAW_CAPTURE_BYTES {
++            return Err(HostError::new(
++                format!(
++                    "capture_region output {}x{} {} is {} bytes; limit is {} bytes. Request a smaller region, lower max_image_dimension, or pixel_format rgb/gray.",
++                    out_w, out_h, pixel_format, pixels.len(), MAX_RAW_CAPTURE_BYTES
++                ),
++                "capture_too_large",
++            ));
++        }
++        let byte_len = pixels.len();
++        *self
++            .binary_slot
++            .lock()
++            .unwrap_or_else(|e| e.into_inner()) = Some(pixels);
++        let scale_x = f64::from(source_w) / f64::from(out_w);
++        let scale_y = f64::from(source_h) / f64::from(out_h);
++        Ok(json!({
++            "width": out_w,
++            "height": out_h,
++            "origin_x": origin_x,
++            "origin_y": origin_y,
++            "frame_width": frame_w,
++            "frame_height": frame_h,
++            "source_width": source_w,
++            "source_height": source_h,
++            "scale_x": scale_x,
++            "scale_y": scale_y,
++            "pixel_format": pixel_format,
++            "channels": channels,
++            "stride": (out_w as usize) * channels,
++            "bytes": byte_len,
++            "screenshot_width": structured["screenshot_width"],
++            "screenshot_height": structured["screenshot_height"],
++            "screen_width": structured["screen_width"],
++            "screen_height": structured["screen_height"],
++            "scale_factor": structured["scale_factor"],
++            "frame_scale": structured["frame_scale"],
++            "frame_scale_x": structured["frame_scale_x"],
++            "frame_scale_y": structured["frame_scale_y"],
++            "monitors": structured.get("monitors").cloned().unwrap_or(Value::Null),
++        }))
++    }
++
      async fn get_app(&mut self, args: Map<String, Value>) -> Result<Value, HostError> {
          let spec = WindowSpec {
              pid: args.get("pid").and_then(Value::as_i64),
-@@ -736,6 +907,15 @@ fn summarize(value: &Value) -> String {
+@@ -655,6 +1142,29 @@ impl<'a> Api<'a> {
+         }
+     }
+ 
++    /// Release any keys still held by this script when it finishes, errors,
++    /// or times out. Keys pressed directly by other calls in the session are
++    /// not touched. The platform tool's safety timer remains the backstop if
++    /// the request is dropped abruptly.
++    async fn release_script_keys(&mut self) {
++        let keys = std::mem::take(&mut self.script_held_keys);
++        if keys.is_empty() {
++            return;
++        }
++        for key in keys.into_iter().rev() {
++            let mut args = Map::new();
++            args.insert("scope".into(), json!("desktop"));
++            args.insert("key".into(), json!(key));
++            if let Some(session) = &self.session {
++                args.insert("session".into(), json!(session));
++            }
++            let _ = self
++                .registry
++                .invoke("key_up", Value::Object(args))
++                .await;
++        }
++    }
++
+     async fn act(&mut self, tool: &str, mut args: Map<String, Value>) -> Result<Value, HostError> {
+         let find_timeout = match args.remove("timeout_ms") {
+             None | Some(Value::Null) => locate::DEFAULT_FIND_TIMEOUT_MS,
+@@ -736,6 +1246,25 @@ fn summarize(value: &Value) -> String {
          Value::Object(object) if object.contains_key("window_id") && object.contains_key("pid") => {
              format!("window {} of pid {}", object["window_id"], object["pid"])
          }
++        Value::Object(object) if object.contains_key("pixel_format") && object.contains_key("stride") => {
++            format!(
++                "capture {}x{} at ({}, {}) {}",
++                object.get("width").and_then(Value::as_u64).unwrap_or(0),
++                object.get("height").and_then(Value::as_u64).unwrap_or(0),
++                object.get("origin_x").and_then(Value::as_u64).unwrap_or(0),
++                object.get("origin_y").and_then(Value::as_u64).unwrap_or(0),
++                object.get("pixel_format").and_then(Value::as_str).unwrap_or("?"),
++            )
++        }
 +        Value::Object(object) if object.contains_key("pixels_b64") => {
 +            format!(
 +                "capture {}x{} at ({}, {})",
@@ -717,11 +1301,132 @@ index 939a506..6d0e04b 100644
          Value::Null => String::new(),
          other => clip(&other.to_string(), 120),
      }
+diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/engine.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/engine.rs
+index 7704b4d..59da618 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/engine.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/engine.rs
+@@ -148,10 +148,13 @@ pub(crate) fn run(
+     limits: Limits,
+     cancel: Arc<AtomicBool>,
+     calls: tokio::sync::mpsc::Sender<HostCall>,
++    binary: Arc<Mutex<Option<Vec<u8>>>>,
+ ) -> Outcome {
+     let console = Arc::new(Mutex::new(Console::default()));
+     let used = Arc::new(AtomicU32::new(0));
+-    let result = run_inner(script, platform, &limits, &cancel, calls, &console, &used);
++    let result = run_inner(
++        script, platform, &limits, &cancel, calls, &console, &used, binary,
++    );
+     let console = std::mem::take(&mut *console.lock().unwrap_or_else(|e| e.into_inner()));
+     Outcome {
+         result,
+@@ -161,6 +164,7 @@ pub(crate) fn run(
+     }
+ }
+ 
++#[allow(clippy::too_many_arguments)]
+ fn run_inner(
+     script: &str,
+     platform: &str,
+@@ -169,6 +173,7 @@ fn run_inner(
+     calls: tokio::sync::mpsc::Sender<HostCall>,
+     console: &Arc<Mutex<Console>>,
+     used: &Arc<AtomicU32>,
++    binary: Arc<Mutex<Option<Vec<u8>>>>,
+ ) -> Result<Value, Failure> {
+     let internal = |error: rquickjs::Error| Failure::new(FailureKind::Internal, error.to_string());
+     let runtime = Runtime::new().map_err(internal)?;
+@@ -210,6 +215,13 @@ fn run_inner(
+             .map_err(internal)?
+         };
+         globals.set("__host", host).map_err(internal)?;
++        // Binary companion for host ops that return raw pixels (capture_region).
++        // The op stores bytes in `binary` before replying; the prelude calls
++        // this immediately afterwards to copy them into a QuickJS ArrayBuffer.
++        let host_binary = Function::new(ctx.clone(), HostBinary { binary }).map_err(internal)?;
++        globals
++            .set("__host_binary", host_binary)
++            .map_err(internal)?;
+         let done = {
+             let settled = settled.clone();
+             Function::new(ctx.clone(), move |encoded: String| {
+@@ -328,6 +340,32 @@ fn run_inner(
+     Err(failure)
+ }
+ 
++struct HostBinary {
++    binary: Arc<Mutex<Option<Vec<u8>>>>,
++}
++
++impl<'js> rquickjs::function::IntoJsFunc<'js, ()> for HostBinary {
++    fn param_requirements() -> rquickjs::function::ParamRequirement {
++        rquickjs::function::ParamRequirement::none()
++    }
++
++    fn call<'a>(
++        &self,
++        params: rquickjs::function::Params<'a, 'js>,
++    ) -> rquickjs::Result<rquickjs::Value<'js>> {
++        use rquickjs::IntoJs as _;
++        let ctx = params.ctx().clone();
++        let bytes = self
++            .binary
++            .lock()
++            .unwrap_or_else(|e| e.into_inner())
++            .take()
++            .unwrap_or_default();
++        let buffer = rquickjs::ArrayBuffer::new_copy(ctx.clone(), bytes)?;
++        buffer.into_js(&ctx)
++    }
++}
++
+ #[allow(clippy::too_many_arguments)]
+ fn host_call(
+     op: &str,
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/prelude.js b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/prelude.js
-index 3a4426a..8342d8d 100644
+index 3a4426a..6eb2f0f 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/prelude.js
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/prelude.js
-@@ -167,6 +167,29 @@
+@@ -6,9 +6,11 @@
+ (() => {
+   "use strict";
+   const host = globalThis.__host;
++  const hostBinary = globalThis.__host_binary;
+   const finish = globalThis.__done;
+   const emit = globalThis.__log;
+   delete globalThis.__host;
++  delete globalThis.__host_binary;
+   delete globalThis.__done;
+   delete globalThis.__log;
+ 
+@@ -18,7 +20,7 @@
+     return match ? Number(match[1]) : 0;
+   };
+ 
+-  const call = (op, args) => {
++  const request = (op, args) => {
+     const line = scriptLine(new Error().stack);
+     const raw = host(op, JSON.stringify(args === undefined ? {} : args), line);
+     const reply = JSON.parse(raw);
+@@ -33,6 +35,17 @@
+     }
+     return reply.result;
+   };
++  const call = (op, args) => request(op, args);
++  const callBinary = (op, args) => {
++    const meta = request(op, args);
++    const buffer = hostBinary();
++    if (!meta || typeof meta !== "object") {
++      throw new Error(`${op} returned no metadata object`);
++    }
++    meta.buffer = buffer;
++    meta.pixels = new Uint8Array(buffer);
++    return meta;
++  };
+ 
+   const show = (value) => {
+     if (typeof value === "string") return value;
+@@ -167,6 +180,154 @@
  
    const appFrom = (info, pinned) => new App({ ...info, pinned });
  
@@ -748,24 +1453,608 @@ index 3a4426a..8342d8d 100644
 +    return out.subarray(0, outPos);
 +  };
 +
++  const capturePixels = (shot, explicit) => {
++    const data = explicit || (shot && shot.pixels) ||
++      (shot && shot.buffer ? new Uint8Array(shot.buffer) : null);
++    if (!(data instanceof Uint8Array)) {
++      throw new Error("pixel helper needs a captureDesktop/captureRegion result with pixels");
++    }
++    const width = Number(shot.width) | 0;
++    const height = Number(shot.height) | 0;
++    const format = shot.pixel_format || "rgba";
++    const channels = Number(shot.channels) || (format === "gray" ? 1 : format === "rgb" ? 3 : 4);
++    const stride = Number(shot.stride) || width * channels;
++    return { data, width, height, format, channels, stride };
++  };
++
++  const pixels = {
++    /** Map capture-local pixel coordinates back to desktop action-frame coordinates. */
++    toDesktop(shot, x, y) {
++      return {
++        x: (shot.origin_x || 0) + x * (shot.scale_x ?? 1),
++        y: (shot.origin_y || 0) + y * (shot.scale_y ?? 1),
++      };
++    },
++    /** Build a 1-byte-per-pixel mask for RGB/RGBA/gray captures. Returns Uint8Array. */
++    colorMask(shot, thresholds = {}, explicitPixels) {
++      const { data, width, height, format, channels, stride } = capturePixels(shot, explicitPixels);
++      const {
++        rMin = 0, rMax = 255, gMin = 0, gMax = 255, bMin = 0, bMax = 255,
++        rMinusGMin = -255, rMinusBMin = -255, gMinusBMin = -255,
++        min = 0, max = 255,
++      } = thresholds || {};
++      const mask = new Uint8Array(width * height);
++      for (let y = 0; y < height; y++) {
++        const row = y * stride;
++        const out = y * width;
++        for (let x = 0; x < width; x++) {
++          const i = row + x * channels;
++          let ok;
++          if (format === "gray") {
++            const v = data[i];
++            ok = v >= min && v <= max;
++          } else {
++            const r = data[i], g = data[i + 1], b = data[i + 2];
++            ok = r >= rMin && r <= rMax && g >= gMin && g <= gMax &&
++              b >= bMin && b <= bMax &&
++              (r - g) >= rMinusGMin && (r - b) >= rMinusBMin && (g - b) >= gMinusBMin;
++          }
++          if (ok) mask[out + x] = 1;
++        }
++      }
++      return mask;
++    },
++    /** Connected components over a mask; returns blobs with area, bbox and centroid. */
++    connectedComponents(shot, mask, options = {}) {
++      const width = Number(shot.width) | 0;
++      const height = Number(shot.height) | 0;
++      if (!(mask instanceof Uint8Array) || mask.length !== width * height) {
++        throw new Error("connectedComponents needs a mask of width*height bytes");
++      }
++      const neighborhood = options.neighborhood === 4 ? 4 : 8;
++      const minArea = options.minArea ?? 1;
++      const maxArea = options.maxArea ?? Number.MAX_SAFE_INTEGER;
++      const maxCount = options.maxCount ?? 1000;
++      const total = width * height;
++      const seen = new Uint8Array(total);
++      const queue = new Int32Array(total);
++      const blobs = [];
++      const dx = neighborhood === 4 ? [1, -1, 0, 0] : [1, -1, 0, 0, 1, 1, -1, -1];
++      const dy = neighborhood === 4 ? [0, 0, 1, -1] : [0, 0, 1, -1, 1, -1, 1, -1];
++      for (let start = 0; start < total && blobs.length < maxCount; start++) {
++        if (!mask[start] || seen[start]) continue;
++        let head = 0, tail = 0;
++        queue[tail++] = start;
++        seen[start] = 1;
++        let area = 0, sumX = 0, sumY = 0;
++        let minX = width, minY = height, maxX = -1, maxY = -1;
++        while (head < tail) {
++          const index = queue[head++];
++          const x = index % width;
++          const y = (index - x) / width;
++          area++;
++          sumX += x;
++          sumY += y;
++          if (x < minX) minX = x;
++          if (x > maxX) maxX = x;
++          if (y < minY) minY = y;
++          if (y > maxY) maxY = y;
++          for (let n = 0; n < dx.length; n++) {
++            const nx = x + dx[n], ny = y + dy[n];
++            if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
++            const ni = ny * width + nx;
++            if (mask[ni] && !seen[ni]) {
++              seen[ni] = 1;
++              queue[tail++] = ni;
++            }
++          }
++        }
++        if (area >= minArea && area <= maxArea) {
++          blobs.push({
++            area,
++            x: minX, y: minY,
++            width: maxX - minX + 1,
++            height: maxY - minY + 1,
++            minX, minY, maxX, maxY,
++            cx: sumX / area + 0.5,
++            cy: sumY / area + 0.5,
++          });
++        }
++      }
++      return blobs;
++    },
++    /** Threshold by color/brightness and return connected blobs in one call. */
++    findBlobs(shot, options = {}) {
++      const {
++        rMin, rMax, gMin, gMax, bMin, bMax,
++        rMinusGMin, rMinusBMin, gMinusBMin, min, max,
++        neighborhood = 8, minArea = 1, maxArea, maxCount = 1000,
++      } = options || {};
++      const mask = this.colorMask(shot, {
++        rMin, rMax, gMin, gMax, bMin, bMax,
++        rMinusGMin, rMinusBMin, gMinusBMin, min, max,
++      });
++      return this.connectedComponents(shot, mask, { neighborhood, minArea, maxArea, maxCount });
++    },
++  };
++
    const cua = {
      computer: { target: JSON.parse(host("platform", "{}", 0)).result },
      async getApp(which) {
-@@ -204,6 +227,14 @@
+@@ -200,11 +361,139 @@
+     async sleep(ms) {
+       return call("sleep", { ms });
+     },
++    /** Press and hold desktop key(s) without releasing; pair with keyUp/releaseKeys. */
++    async keyDown(key, options = {}) {
++      const parts = keysOf(key);
++      const pressed = [];
++      try {
++        for (const part of parts) {
++          await call("key_down", { scope: "desktop", key: part, ...options });
++          pressed.push(part);
++        }
++      } catch (error) {
++        for (const part of pressed.reverse()) {
++          try { await call("key_up", { scope: "desktop", key: part }); } catch (_) {}
++        }
++        throw error;
++      }
++      return { keys: pressed };
++    },
++    /** Release held desktop key(s); omit key (or pass "all") to release all. */
++    async keyUp(key, options = {}) {
++      if (key === undefined || key === null || key === "*" || key === "all") {
++        return call("key_up", { scope: "desktop", all: true, ...options });
++      }
++      const parts = keysOf(key).reverse();
++      let last = null;
++      for (const part of parts) {
++        last = await call("key_up", { scope: "desktop", key: part, ...options });
++      }
++      return last;
++    },
++    /** Release every key held by this session/cursor. */
++    async releaseKeys() {
++      return call("key_up", { scope: "desktop", all: true });
++    },
++    /**
++     * Desktop-scope key press. With a positive hold_ms it presses via
++     * key_down, sleeps, then releases in finally so another keyDown can stay
++     * held across it. Without hold_ms it delegates to press_key/hotkey.
++     */
++    async pressKey(key, optionsOrHoldMs) {
++      const options = typeof optionsOrHoldMs === "number"
++        ? { hold_ms: optionsOrHoldMs }
++        : { ...(optionsOrHoldMs || {}) };
++      const parts = keysOf(key);
++      const hold = Number(options.hold_ms || 0);
++      if (parts.length === 1 && hold > 0) {
++        const maxHold = Math.min(30000, Math.max(hold + 1000, Number(options.max_hold_ms || 0)));
++        await this.keyDown(parts[0], { max_hold_ms: maxHold });
++        try {
++          await this.sleep(hold);
++        } finally {
++          await this.keyUp(parts[0]);
++        }
++        return { key: parts[0], hold_ms: hold };
++      }
++      if (parts.length > 1) {
++        return call("hotkey", { scope: "desktop", keys: parts, ...options });
++      }
++      return call("press_key", { scope: "desktop", key: parts[0], ...options });
++    },
+     /** Any allowed driver tool by name, with its own arguments. */
      async call(tool, args = {}) {
        return call(String(tool), args);
      },
++    /**
++     * Move the real desktop pointer to (x,y), optionally from an outside
++     * point so rollover widgets observe an outside->inside transition, then
++     * wait dwell_ms (default 140 ms, ~3 frames at 24 fps).
++     */
++    async hover(x, y, options = {}) {
++      const { from, settle_ms = 30, dwell_ms = 140, cycles = 1 } = options || {};
++      let last = null;
++      for (let i = 0; i < Math.max(1, cycles); i++) {
++        if (from) {
++          await call("move_cursor", { scope: "desktop", x: from[0], y: from[1] });
++          if (settle_ms > 0) await call("sleep", { ms: settle_ms });
++        }
++        last = await call("move_cursor", { scope: "desktop", x, y });
++        if (dwell_ms > 0) await call("sleep", { ms: dwell_ms });
++      }
++      return last;
++    },
++    /**
++     * Hover transition + dwell, then click. Set microDragPx (1-2) to do a
++     * tiny held drag instead of a plain click for stubborn SWF/Flash buttons.
++     */
++    async clickAt(x, y, options = {}) {
++      const {
++        from, settle_ms = 30, dwell_ms = 140,
++        microDragPx = 0, dragMs = 100, dragSteps = 1,
++        button = "left", count = 1,
++      } = options || {};
++      await this.hover(x, y, { from, settle_ms, dwell_ms });
++      if (microDragPx) {
++        return call("drag", {
++          scope: "desktop",
++          from_x: x, from_y: y,
++          to_x: x + microDragPx, to_y: y + microDragPx,
++          steps: dragSteps, duration_ms: dragMs, button,
++        });
++      }
++      return call("click", { scope: "desktop", x, y, button, count });
++    },
 +    /** Downscaled desktop pixels (RGBA) for in-script watchers. */
 +    async captureDesktop(options = {}) {
 +      return call("capture_desktop", options || {});
 +    },
++    /** Native-resolution desktop region; `region` is in uncapped desktop pixels. */
++    async captureRegion(options = {}) {
++      return callBinary("capture_region", options || {});
++    },
++    /** Pure-JS pixel helpers for captureRegion/captureDesktop results. */
++    pixels,
 +    /** Decode a base64 string (e.g. captureDesktop's pixels_b64) to Uint8Array. */
 +    decodeBase64(text) {
 +      return decodeBase64(text);
 +    },
++    /** Add decoded `pixels` (RGBA Uint8Array) and stride metadata to a legacy captureDesktop result. */
++    decodeCapture(capture) {
++      if (!capture || typeof capture.pixels_b64 !== "string") {
++        throw new Error("decodeCapture needs a captureDesktop result with pixels_b64");
++      }
++      const pixels = decodeBase64(capture.pixels_b64);
++      return {
++        ...capture,
++        pixels,
++        buffer: pixels.buffer,
++        pixel_format: "rgba",
++        channels: 4,
++        stride: capture.width * 4,
++      };
++    },
    };
++  Object.freeze(pixels);
    Object.freeze(cua.computer);
    Object.freeze(cua);
+   Object.defineProperty(globalThis, "cua", { value: cua, writable: false, configurable: false });
+diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/tests.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/tests.rs
+index e7a4a52..f780b2d 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/tests.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/tests.rs
+@@ -59,6 +59,66 @@ impl Tool for Fake {
+                 ]
+             })),
+             "launch_app" => ToolResult::text("launched").with_structured(json!({"pid": 42})),
++            "get_desktop_state" => {
++                use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
++                let cap = args
++                    .get("max_image_dimension")
++                    .and_then(Value::as_u64)
++                    .unwrap_or(0);
++                let (w, h, meta) = if cap > 0 {
++                    (
++                        2u32,
++                        2u32,
++                        json!({
++                            "platform": "linux", "display": "primary",
++                            "screenshot_mime_type": "image/png",
++                            "screenshot_width": 200, "screenshot_height": 200,
++                            "screen_width": 1920, "screen_height": 1080,
++                            "screenshot_original_width": 1920,
++                            "screenshot_original_height": 1080,
++                            "frame_scale": 960.0, "frame_scale_x": 960.0,
++                            "frame_scale_y": 540.0, "scale_factor": 1.0
++                        }),
++                    )
++                } else {
++                    (
++                        4u32,
++                        4u32,
++                        json!({
++                            "platform": "linux", "display": "primary",
++                            "screenshot_mime_type": "image/png",
++                            "screenshot_width": 4, "screenshot_height": 4,
++                            "screen_width": 4, "screen_height": 4,
++                            "frame_scale": 1.0, "frame_scale_x": 1.0,
++                            "frame_scale_y": 1.0, "scale_factor": 1.0,
++                            "monitors": [{"name": "test", "width": 4, "height": 4,
++                                          "scale": 1.0, "powered": true,
++                                          "frame_x": 0, "frame_y": 0}]
++                        }),
++                    )
++                };
++                let mut img = image::RgbaImage::new(w, h);
++                for y in 0..h {
++                    for x in 0..w {
++                        img.put_pixel(x, y, image::Rgba([
++                            (x * 40) as u8,
++                            (y * 60) as u8,
++                            10,
++                            255,
++                        ]));
++                    }
++                }
++                let mut cursor = std::io::Cursor::new(Vec::new());
++                image::DynamicImage::ImageRgba8(img)
++                    .write_to(&mut cursor, image::ImageFormat::Png)
++                    .unwrap();
++                let data = B64.encode(cursor.into_inner());
++                ToolResult {
++                    content: vec![Content::image_png(data)],
++                    structured_content: Some(meta),
++                    ..Default::default()
++                }
++            }
+             _ if args["refuse"] == true => ToolResult::error(format!("{name} refused: stale token"))
+                 .with_structured(json!({"code": "stale_element_token"})),
+             _ if args["fail"] == true => ToolResult::error(format!("{name} refused: asked to fail")),
+@@ -239,7 +299,7 @@ async fn the_sandbox_has_no_io_and_no_way_around_the_api() {
+     let result = harness
+         .run(
+             r#"const probes = {};
+-for (const name of ["require", "process", "fetch", "std", "os", "XMLHttpRequest", "WebSocket", "setTimeout", "Deno", "Bun", "__host", "__done", "__log", "__settle"]) {
++for (const name of ["require", "process", "fetch", "std", "os", "XMLHttpRequest", "WebSocket", "setTimeout", "Deno", "Bun", "__host", "__host_binary", "__done", "__log", "__settle"]) {
+   probes[name] = typeof globalThis[name];
+ }
+ probes.viaFunction = typeof Function("return this")().__host;
+@@ -263,6 +323,7 @@ return probes;"#,
+         "Deno",
+         "Bun",
+         "__host",
++        "__host_binary",
+         "__done",
+         "__log",
+         "__settle",
+@@ -591,3 +652,186 @@ async fn script_actions_are_paced_as_batched_steps_and_reads_are_not() {
+         of("get_window_state")
+     );
+ }
++
++
++#[tokio::test]
++async fn capture_region_returns_native_rgb_pixels_without_base64() {
++    let harness = Harness::new();
++    let result = harness
++        .run(
++            r#"const shot = await cua.captureRegion({region: {x: 1, y: 1, width: 2, height: 2}});
++const legacy = await cua.captureDesktop({max_image_dimension: 768});
++const legacyPixels = cua.decodeCapture(legacy);
++return {
++  width: shot.width, height: shot.height, origin_x: shot.origin_x, origin_y: shot.origin_y,
++  frame_width: shot.frame_width, frame_height: shot.frame_height,
++  pixel_format: shot.pixel_format, channels: shot.channels, stride: shot.stride,
++  bytes: shot.bytes, len: shot.pixels.length, isArray: shot.pixels instanceof Uint8Array,
++  pixels: Array.from(shot.pixels.slice(0, 6)),
++  hasB64: shot.pixels_b64 !== undefined,
++  legacyFormat: legacyPixels.pixel_format, legacyLen: legacyPixels.pixels.length,
++  hiddenBinary: typeof globalThis.__host_binary,
++};"#,
++        )
++        .await;
++    assert_ne!(result.is_error, Some(true), "{}", text(&result));
++    let v = &structured(&result)["value"];
++    assert_eq!(v["width"], 2);
++    assert_eq!(v["height"], 2);
++    assert_eq!(v["origin_x"], 1);
++    assert_eq!(v["origin_y"], 1);
++    assert_eq!(v["frame_width"], 4);
++    assert_eq!(v["frame_height"], 4);
++    assert_eq!(v["pixel_format"], "rgb");
++    assert_eq!(v["channels"], 3);
++    assert_eq!(v["stride"], 6);
++    assert_eq!(v["bytes"], 12);
++    assert_eq!(v["len"], 12);
++    assert_eq!(v["isArray"], true);
++    // Region origin (1,1): pixels (1,1),(2,1),(1,2),(2,2) => R=40,80 G=60,60 B=10.
++    assert_eq!(v["pixels"], json!([40, 60, 10, 80, 60, 10]));
++    assert_eq!(v["hasB64"], false);
++    assert_eq!(v["legacyFormat"], "rgba");
++    assert_eq!(v["legacyLen"], 16);
++    assert_eq!(v["hiddenBinary"], "undefined");
++    // The native region request asked for the uncapped frame and returned no
++    // image attachment in the script result.
++    assert!(harness.calls("get_desktop_state")
++        .iter()
++        .any(|args| args["max_image_dimension"] == 0));
++}
++
++#[tokio::test]
++async fn capture_region_validates_region_and_can_cap_the_roi() {
++    let harness = Harness::new();
++    let result = harness
++        .run(
++            r#"const shot = await cua.captureRegion({region: {x: 0, y: 0, width: 4, height: 4}, max_image_dimension: 2, pixel_format: "gray"});
++return {width: shot.width, height: shot.height, source_width: shot.source_width, scale_x: shot.scale_x, format: shot.pixel_format, len: shot.pixels.length};"#,
++        )
++        .await;
++    assert_ne!(result.is_error, Some(true), "{}", text(&result));
++    let v = &structured(&result)["value"];
++    assert_eq!(v["width"], 2);
++    assert_eq!(v["height"], 2);
++    assert_eq!(v["source_width"], 4);
++    assert_eq!(v["scale_x"], 2.0);
++    assert_eq!(v["format"], "gray");
++    assert_eq!(v["len"], 4);
++
++    let result = harness
++        .run("return await cua.captureRegion({region: {x: 3, y: 3, width: 2, height: 1}});")
++        .await;
++    assert_eq!(result.is_error, Some(true));
++    assert!(text(&result).contains("inside the desktop frame 4x4"), "{}", text(&result));
++}
++
++
++#[tokio::test]
++async fn capture_desktop_does_not_poison_same_session_desktop_clicks() {
++    let harness = Harness::new();
++    let result = harness
++        .run_with(json!({
++            "session": "cap-regression",
++            "script": "await cua.captureDesktop({max_image_dimension: 768}); await cua.call('click', {scope: 'desktop', x: 100, y: 100}); return 'ok';"
++        }))
++        .await;
++    assert_ne!(result.is_error, Some(true), "{}", text(&result));
++    let inside = harness.calls("click").last().cloned().unwrap();
++    assert_eq!((inside["x"].as_f64(), inside["y"].as_f64()), (Some(100.0), Some(100.0)), "{inside}");
++
++    // A later top-level click in the same session is native too.
++    let _ = harness
++        .registry
++        .invoke("click", json!({"session": "cap-regression", "scope": "desktop", "x": 100, "y": 100}))
++        .await;
++    let after = harness.calls("click").last().cloned().unwrap();
++    assert_eq!((after["x"].as_f64(), after["y"].as_f64()), (Some(100.0), Some(100.0)), "{after}");
++
++    // A direct nested get_desktop_state still records its documented cap.
++    let harness2 = Harness::new();
++    let result = harness2
++        .run_with(json!({
++            "session": "cap-regression-direct",
++            "script": "await cua.call('get_desktop_state', {max_image_dimension: 768}); await cua.call('click', {scope: 'desktop', x: 100, y: 100}); return 'ok';"
++        }))
++        .await;
++    let harness = harness2;
++    assert_ne!(result.is_error, Some(true), "{}", text(&result));
++    let direct = harness.calls("click").last().cloned().unwrap();
++    assert_eq!((direct["x"].as_f64(), direct["y"].as_f64()), (Some(960.0), Some(540.0)), "{direct}");
++}
++
++
++#[tokio::test]
++async fn key_down_and_key_up_helpers_hold_keys_simultaneously_and_clean_up() {
++    let harness = Harness::new();
++    let result = harness
++        .run(
++            r#"await cua.keyDown("a");
++await cua.keyDown("w");
++await cua.sleep(1);
++await cua.keyUp("w");
++await cua.keyUp("a");
++return "ok";"#,
++        )
++        .await;
++    assert_ne!(result.is_error, Some(true), "{}", text(&result));
++    let downs = harness.calls("key_down");
++    assert_eq!(downs.len(), 2);
++    assert_eq!(downs[0]["key"], "a");
++    assert_eq!(downs[1]["key"], "w");
++    let ups = harness.calls("key_up");
++    assert_eq!(ups.len(), 2);
++    assert_eq!(ups[0]["key"], "w");
++    assert_eq!(ups[1]["key"], "a");
++    assert!(downs.iter().all(|call| call["scope"] == "desktop"));
++
++    // A script error releases keys it pressed during the script.
++    let harness = Harness::new();
++    let result = harness
++        .run(
++            r#"await cua.keyDown("shift");
++await cua.keyDown("6");
++throw new Error("boom");"#,
++        )
++        .await;
++    assert_eq!(result.is_error, Some(true));
++    let ups = harness.calls("key_up");
++    assert_eq!(ups.len(), 2, "{ups:?}");
++    assert_eq!(ups[0]["key"], "6");
++    assert_eq!(ups[1]["key"], "shift");
++
++    // cua.pressKey(key, {hold_ms}) holds via key_down/sleep/key_up.
++    let harness = Harness::new();
++    let result = harness
++        .run("await cua.pressKey('w', {hold_ms: 5}); return 'ok';")
++        .await;
++    assert_ne!(result.is_error, Some(true), "{}", text(&result));
++    assert_eq!(harness.calls("key_down")[0]["key"], "w");
++    assert_eq!(harness.calls("key_up")[0]["key"], "w");
++}
++
++#[tokio::test]
++async fn pixel_helpers_find_blobs_and_map_to_desktop_coordinates() {
++    let harness = Harness::new();
++    let result = harness
++        .run(
++            r#"const shot = await cua.captureRegion({region: {x: 0, y: 0, width: 4, height: 4}});
++const blobs = cua.pixels.findBlobs(shot, {rMin: 35, rMax: 45, gMin: 55, gMax: 65, bMin: 5, bMax: 15});
++const mapped = cua.pixels.toDesktop(shot, blobs[0].cx - 0.5, blobs[0].cy - 0.5);
++const shifted = cua.pixels.toDesktop({origin_x: 10, origin_y: 20, scale_x: 1, scale_y: 1}, 1, 1);
++return {count: blobs.length, area: blobs[0].area, x: blobs[0].x, y: blobs[0].y, mapped, shifted};"#,
++        )
++        .await;
++    assert_ne!(result.is_error, Some(true), "{}", text(&result));
++    let v = &structured(&result)["value"];
++    assert_eq!(v["count"], 1);
++    assert_eq!(v["area"], 1);
++    assert_eq!(v["x"], 1);
++    assert_eq!(v["y"], 1);
++    assert_eq!(v["mapped"]["x"], 1.0);
++    assert_eq!(v["mapped"]["y"], 1.0);
++    assert_eq!(v["shifted"]["x"], 11.0);
++    assert_eq!(v["shifted"]["y"], 21.0);
++}
+diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/session_manifest.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/session_manifest.rs
+index 999adcd..bc01801 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-core/src/session_manifest.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-core/src/session_manifest.rs
+@@ -1169,6 +1169,8 @@ pub fn load_manifest(path: &Path) -> Result<SessionManifest, String> {
+                 "type_text",
+                 "press_key",
+                 "hotkey",
++                "key_down",
++                "key_up",
+                 "set_value",
+                 "run_steps",
+                 "run_script",
+diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/tool.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/tool.rs
+index 760be90..4cd6668 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-core/src/tool.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-core/src/tool.rs
+@@ -1024,6 +1024,7 @@ pub fn default_capabilities_for(tool_name: &str) -> Vec<String> {
+         "parallel_mouse_drag" => &["input.pointer.drag"],
+         "mouse_button_down" => &["input.pointer.button"],
+         "mouse_button_up" => &["input.pointer.button"],
++        "key_down" | "key_up" => &["input.keyboard.press"],
+         // ── input.keyboard ───────────────────────────────────────────
+         // `type_text` claims `terminal_safe` because every platform
+         // implementation detects terminal-emulator targets (bundle id
+@@ -2778,7 +2779,10 @@ impl ToolRegistry {
+             })
+             .await;
+         match resolved_name {
+-            "get_desktop_state" if result.is_error != Some(true) => {
++            "get_desktop_state"
++                if result.is_error != Some(true)
++                    && !crate::desktop_capture_scale::cap_recording_suppressed() =>
++            {
+                 crate::desktop_capture_scale::record_desktop_state(
+                     &args,
+                     result.structured_content.as_ref(),
+@@ -3886,6 +3890,12 @@ pub(crate) fn requires_desktop_coordination(
+     if !is_physical_desktop_action(tool) {
+         return false;
+     }
++    // Explicit key edges are ordered by the libei worker and must never wait
++    // behind a long held press or another desktop gesture; a key_up has to be
++    // admissible while a hold is in progress.
++    if matches!(tool, "key_down" | "key_up") {
++        return false;
++    }
+     // Only an implementation-attested, exact-window background route can
+     // leave the shared lane. Explicit desktop and foreground calls never do.
+     let exact_background_window = args["pid"].as_u64().is_some_and(|pid| pid > 0)
+@@ -8824,6 +8834,8 @@ mod capability_tests {
+         "type_text_chars",
+         "press_key",
+         "hotkey",
++        "key_down",
++        "key_up",
+         "set_value",
+         // screen
+         "zoom",
 diff --git a/libs/cua-driver/rust/crates/cua-driver-sdk/src/lib.rs b/libs/cua-driver/rust/crates/cua-driver-sdk/src/lib.rs
 index 7c3b157..c4ac3ad 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-sdk/src/lib.rs
@@ -789,10 +2078,154 @@ index 7c3b157..c4ac3ad 100644
              .await
              .unwrap();
 diff --git a/libs/cua-driver/rust/crates/cua-driver/src/cli.rs b/libs/cua-driver/rust/crates/cua-driver/src/cli.rs
-index b3dd385..5fc836e 100644
+index b3dd385..00606e6 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/src/cli.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver/src/cli.rs
-@@ -2939,6 +2939,28 @@ pub fn run_call(
+@@ -252,6 +252,9 @@ const VALUE_FLAGS: &[&str] = &[
+     "--dwell-ms",
+     "--idle-hide-ms",
+     "--screenshot-out-file",
++    "--script-file",
++    "--timeout-ms",
++    "--max-calls",
+     "--client",
+     "--socket",
+     "--permission-mode",
+@@ -1073,38 +1076,91 @@ pub fn parse_command() -> Command {
+         }
+         Some("call") => {
+             let tool = pos.next().unwrap_or("").to_string();
+-            // Differentiate "no positional arg" (fall back to stdin) from
+-            // "positional arg given but didn't parse as JSON" (surface the
+-            // error instead of silently falling back to stdin and letting
+-            // the tool's required-field validator emit a misleading
+-            // "missing field X" later). See #1637.
+-            //
+-            // The common cause of an unparseable positional arg is
+-            // PowerShell 5.1's native-command-arg quote-stripping on
+-            // multi-field JSON — `'{"a":1,"b":2}'` arrives as `{a:1,b:2}`
+-            // which serde_json rejects. The error message points users at
+-            // the stdin-pipe workaround.
+-            let json_args = match pos.next() {
+-                Some(s) => match serde_json::from_str(s) {
+-                    Ok(v) => Some(v),
+-                    Err(e) => {
+-                        eprintln!(
+-                            "error: positional JSON arg to 'cua-driver call' did not parse: {e}"
+-                        );
+-                        eprintln!("       received: {s}");
+-                        eprintln!();
+-                        eprintln!("hint: PowerShell 5.1 strips quotes around JSON field names in");
+-                        eprintln!("      multi-field args. Pipe the JSON via stdin instead:");
+-                        eprintln!(
+-                            "        '{{\"pid\":1234,\"window_id\":5678}}' | cua-driver call {}",
+-                            tool
+-                        );
+-                        eprintln!();
+-                        eprintln!("      Or use PowerShell 7+ (pwsh) which preserves the quotes.");
+-                        process::exit(2);
++            let script_file = flag_value(&args, "--script-file");
++            let positional_json = pos.next();
++            let json_args = if let Some(path) = script_file {
++                if tool != "run_script" {
++                    eprintln!("error: --script-file is only valid with `cua-driver call run_script`");
++                    process::exit(64);
++                }
++                if positional_json.is_some() {
++                    eprintln!("error: --script-file cannot be combined with a positional JSON argument");
++                    process::exit(64);
++                }
++                let script = match path.as_str() {
++                    "-" => {
++                        use std::io::Read as _;
++                        let mut buf = String::new();
++                        if let Err(error) = std::io::stdin().read_to_string(&mut buf) {
++                            eprintln!("error: reading script from stdin failed: {error}");
++                            process::exit(2);
++                        }
++                        buf
+                     }
+-                },
+-                None => read_stdin_json(),
++                    _ => match std::fs::read_to_string(&path) {
++                        Ok(text) => text,
++                        Err(error) => {
++                            eprintln!("error: reading script file {path} failed: {error}");
++                            process::exit(2);
++                        }
++                    },
++                };
++                let mut args_obj = serde_json::Map::new();
++                args_obj.insert("script".into(), serde_json::Value::String(script));
++                for (flag, key) in [
++                    ("--timeout-ms", "timeout_ms"),
++                    ("--max-calls", "max_calls"),
++                ] {
++                    if let Some(raw) = flag_value(&args, flag) {
++                        match raw.parse::<u64>() {
++                            Ok(n) => {
++                                args_obj.insert(key.into(), serde_json::Value::from(n));
++                            }
++                            Err(_) => {
++                                eprintln!("error: {flag} requires a nonnegative integer");
++                                process::exit(64);
++                            }
++                        }
++                    }
++                }
++                if let Some(session) = approval_session.clone() {
++                    args_obj.insert("session".into(), serde_json::Value::String(session));
++                }
++                Some(serde_json::Value::Object(args_obj))
++            } else {
++                // Differentiate "no positional arg" (fall back to stdin) from
++                // "positional arg given but didn't parse as JSON" (surface the
++                // error instead of silently falling back to stdin and letting
++                // the tool's required-field validator emit a misleading
++                // "missing field X" later). See #1637.
++                //
++                // The common cause of an unparseable positional arg is
++                // PowerShell 5.1's native-command-arg quote-stripping on
++                // multi-field JSON — `'{"a":1,"b":2}'` arrives as `{a:1,b:2}`
++                // which serde_json rejects. The error message points users at
++                // the stdin-pipe workaround.
++                match positional_json {
++                    Some(s) => match serde_json::from_str(s) {
++                        Ok(v) => Some(v),
++                        Err(e) => {
++                            eprintln!(
++                                "error: positional JSON arg to 'cua-driver call' did not parse: {e}"
++                            );
++                            eprintln!("       received: {s}");
++                            eprintln!();
++                            eprintln!("hint: PowerShell 5.1 strips quotes around JSON field names in");
++                            eprintln!("      multi-field args. Pipe the JSON via stdin instead:");
++                            eprintln!(
++                                "        '{{\"pid\":1234,\"window_id\":5678}}' | cua-driver call {}",
++                                tool
++                            );
++                            eprintln!();
++                            eprintln!("      Or use PowerShell 7+ (pwsh) which preserves the quotes.");
++                            process::exit(2);
++                        }
++                    },
++                    None => read_stdin_json(),
++                }
+             };
+             Command::Call {
+                 tool,
+@@ -2315,6 +2371,10 @@ pub fn build_manifest() -> serde_json::Value {
+                   { "name": "tool", "type": "positional-string", "description": "Tool name." },
+                   { "name": "json-args", "type": "positional-json", "description": "Tool input JSON (or read from stdin)." },
+                   { "name": "--screenshot-out-file", "type": "string", "description": "Write image content to this path instead of emitting base64." },
++                  { "name": "--script-file", "type": "string", "description": "For tool run_script: read the JavaScript program from this file (or - for stdin) and build the run_script arguments." },
++                  { "name": "--timeout-ms", "type": "string", "description": "With --script-file: run_script wall-time limit in milliseconds (100-120000)." },
++                  { "name": "--max-calls", "type": "string", "description": "With --script-file: maximum driver calls the script may make (1-500)." },
++                  { "name": "--session", "type": "string", "description": "With --script-file: public session label for the run_script call." },
+                   { "name": "--text", "type": "flag", "description": "Print the result's text content instead of its structured JSON (for tools whose output is text, such as get_guide)." },
+                   { "name": "--socket", "type": "string", "description": "Override the required daemon socket path." }
+               ] },
+@@ -2939,6 +2999,28 @@ pub fn run_call(
              .clone()
              .unwrap_or(serde_json::Value::Object(serde_json::Map::new()));
          cua_driver_core::tool_args::sanitize_reserved_args(&mut args_for_daemon);
@@ -821,7 +2254,7 @@ index b3dd385..5fc836e 100644
          let named_session = args_for_daemon
              .get("session")
              .and_then(serde_json::Value::as_str)
-@@ -3999,12 +4021,18 @@ pub fn run_update_cmd(apply: bool, json: bool) {
+@@ -3999,12 +4081,18 @@ pub fn run_update_cmd(apply: bool, json: bool) {
                      if daemon_was_running {
                          #[cfg(target_os = "macos")]
                          println!("The installer reloads an active Cua Driver LaunchAgent. If you started serve manually, restart it with your original flags and environment.");
@@ -841,6 +2274,25 @@ index b3dd385..5fc836e 100644
                      }
                  }
                  Ok(s) => {
+@@ -5161,6 +5249,10 @@ fn cli_docs_literal() -> serde_json::Value {
+                 ],
+                 "options": [
+                     {"name":"screenshot-out-file","short_name":null,"help":"Write the first image content block from the response to this path.","type":"Path","default_value":null,"is_optional":true},
++                    {"name":"script-file","short_name":null,"help":"For tool run_script: read the JavaScript program from this file (or - for stdin) and build the run_script arguments.","type":"Path","default_value":null,"is_optional":true},
++                    {"name":"timeout-ms","short_name":null,"help":"With --script-file: run_script wall-time limit in milliseconds (100-120000).","type":"Integer","default_value":null,"is_optional":true},
++                    {"name":"max-calls","short_name":null,"help":"With --script-file: maximum driver calls the script may make (1-500).","type":"Integer","default_value":null,"is_optional":true},
++                    {"name":"session","short_name":null,"help":"With --script-file: public session label for the run_script call.","type":"String","default_value":null,"is_optional":true},
+                     {"name":"socket","short_name":null,"help":"Override the daemon socket or named-pipe path.","type":"String","default_value":null,"is_optional":true}
+                 ],
+                 "flags": [{"name":"text","short_name":null,"help":"Print the result's text content instead of its structured JSON, for tools whose output is text (for example get_guide).","default_value":false}],
+@@ -5579,6 +5671,7 @@ const CLI_EXAMPLES: &[(&str, &[(&str, &str)])] = &[
+         ("cua-driver call --text get_guide '{\"topic\":\"overview\"}'", "Print a tool's text output (guides, summaries) instead of its structured JSON"),
+         ("cua-driver call get_window_state '{\"pid\":844,\"window_id\":10725,\"since\":\"s0000002a\"}'", "Read only what changed since an earlier snapshot_id"),
+         ("cua-driver call get_window_state '{\"pid\":844,\"window_id\":10725,\"tree_format\":\"elements\"}'", "Return the structured elements instead of the markdown tree"),
++        ("cua-driver call run_script --script-file solve.js --timeout-ms 60000", "Run one JavaScript automation script from a file in a single daemon roundtrip"),
+     ]),
+     ("serve", &[
+         ("cua-driver serve", "Run the daemon in the foreground"),
 diff --git a/libs/cua-driver/rust/crates/cua-driver/src/release_source.rs b/libs/cua-driver/rust/crates/cua-driver/src/release_source.rs
 index f5a1e90..f732338 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/src/release_source.rs
@@ -939,6 +2391,53 @@ index 7c70c5a..d031fe4 100644
              "got: {banner:?}",
          );
      }
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/atspi/mod.rs b/libs/cua-driver/rust/crates/platform-linux/src/atspi/mod.rs
+index 3cec987..7bae1f3 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/atspi/mod.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/atspi/mod.rs
+@@ -303,7 +303,12 @@ pub fn walk_tree_bounded_within(
+                     last_partial = Some(walked);
+                 }
+             }
+-            Ok(None) => {}
++            Ok(None) => {
++                // No AT-SPI application matched this process: retrying the
++                // same lookup only burns wall time (commonly ~450 ms across 4
++                // attempts) for custom-drawn apps that never register.
++                break;
++            }
+             Err(error) => native_failure = Some(error.to_string()),
+         }
+         if attempt < MAX_ATTEMPTS - 1 {
+@@ -928,6 +933,28 @@ fn walk_via_x11_properties(xid: u64, query: Option<&str>) -> AtspiTreeResult {
+     let mut md = String::new();
+     let mut nodes = vec![];
+ 
++    // On KWin's synthetic Wayland window ids both properties are empty. Do
++    // not fabricate an actionable [0] window row (and downstream token) for a
++    // tree that proved nothing.
++    if title.is_empty() && wm_class.is_empty() {
++        return AtspiTreeResult {
++            tree_markdown: String::new(),
++            nodes: vec![],
++            observations: vec![],
++            bounds: vec![],
++            trusted: false,
++            degraded_reason: None,
++            window_scoped: false,
++            truncated: false,
++            truncation_reason: None,
++            nodes_visited: 0,
++            nodes_pending: 0,
++            bounds_complete: true,
++            frame_suppressed: None,
++            elapsed_ms: 0,
++        };
++    }
++
+     let root_node = AtspiNode {
+         element_index: Some(0),
+         role: "window".into(),
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs
 index 8b97836..b40b8e1 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs
@@ -971,7 +2470,7 @@ index 8b97836..b40b8e1 100644
                      self.state.cursor_registry.set_enabled(&cursor_id, true);
                      self.state.cursor_registry.update_position(
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/get_desktop_state.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/get_desktop_state.rs
-index b660607..e1c26cb 100644
+index b660607..04db671 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/get_desktop_state.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/get_desktop_state.rs
 @@ -35,8 +35,10 @@ impl Tool for GetDesktopStateTool {
@@ -1011,7 +2510,27 @@ index b660607..e1c26cb 100644
          let capture_service = self.state.capture_service.clone();
  
          let result = tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
-@@ -140,9 +159,17 @@ impl Tool for GetDesktopStateTool {
+@@ -76,10 +95,15 @@ impl Tool for GetDesktopStateTool {
+             // KWin and Mutter: the logical frame, read before the capture and
+             // compared after it. Their capture is that frame at the largest
+             // output scale, or already logical.
+-            let (logical_layout, kwin_distorted) = match crate::wayland::logical_desktop_layout()? {
+-                Some(layout) => (Some((layout.compositor, layout.frame)), layout.distorted),
+-                None => (None, None),
+-            };
++            let (logical_layout, logical_monitors, kwin_distorted) =
++                match crate::wayland::logical_desktop_layout()? {
++                    Some(layout) => (
++                        Some((layout.compositor, layout.frame)),
++                        Some(layout.monitors),
++                        layout.distorted,
++                    ),
++                    None => (None, None, None),
++                };
+             let logical_frame = logical_layout.as_ref().map(|(_, frame)| frame);
+             let ((native_png, coverage), overlay_capture) =
+                 cursor_overlay::capture_exclusion::capture_excluding_overlays(
+@@ -140,9 +164,17 @@ impl Tool for GetDesktopStateTool {
                  }
                  _ => (png, shot_w, shot_h),
              };
@@ -1031,7 +2550,7 @@ index b660607..e1c26cb 100644
                  Some(path.to_string())
              } else {
                  None
-@@ -151,7 +178,7 @@ impl Tool for GetDesktopStateTool {
+@@ -151,7 +183,7 @@ impl Tool for GetDesktopStateTool {
              let b64 = if written.is_some() {
                  None
              } else {
@@ -1040,16 +2559,66 @@ index b660607..e1c26cb 100644
              };
              // Which pid owns which window is what the agent needs before its
              // first click; without it the first action guesses `pid: 1`.
-@@ -241,7 +268,7 @@ impl Tool for GetDesktopStateTool {
+@@ -187,6 +219,12 @@ impl Tool for GetDesktopStateTool {
+                 );
+                 frame.rebase_windows(&mut windows);
+             }
++            let monitors = logical_monitors.or_else(|| {
++                hyprland_frame
++                    .as_ref()
++                    .or(niri_frame.as_ref())
++                    .map(monitors_from_frame)
++            });
+             let capture_id = crate::capture_action_frame::publish_desktop(
+                 &capture_service,
+                 &capture_args,
+@@ -203,6 +241,7 @@ impl Tool for GetDesktopStateTool {
+                 scale_factor,
+                 written,
+                 windows,
++                monitors,
+                 capture_id,
+                 overlay_capture,
+                 kwin_distorted,
+@@ -221,6 +260,7 @@ impl Tool for GetDesktopStateTool {
+                 scale_factor,
+                 written,
+                 windows,
++                monitors,
+                 capture_id,
+                 overlay_capture,
+                 kwin_distorted,
+@@ -231,6 +271,12 @@ impl Tool for GetDesktopStateTool {
+                 } else {
+                     1.0
+                 };
++                let frame_scale_x = frame_scale;
++                let frame_scale_y = if shot_h > 0 {
++                    f64::from(screen_h) / f64::from(shot_h)
++                } else {
++                    1.0
++                };
+                 let mut content = Vec::new();
+                 let mut structured = json!({
+                     "platform": "linux",
+@@ -241,24 +287,42 @@ impl Tool for GetDesktopStateTool {
                      "screen_height": screen_h,
                      "scale_factor": scale_factor,
                      "frame_scale": frame_scale,
 -                    "screenshot_mime_type": "image/png",
++                    "frame_scale_x": frame_scale_x,
++                    "frame_scale_y": frame_scale_y,
 +                    "screenshot_mime_type": encoding.mime_type(),
                      "windows": windows.iter().map(window_record_json).collect::<Vec<_>>(),
                      "capture_id": capture_id,
                      "agent_overlay_capture": overlay_capture,
-@@ -252,13 +279,23 @@ impl Tool for GetDesktopStateTool {
+                 });
++                if let Some(monitors) = monitors {
++                    structured["monitors"] = monitors;
++                }
+                 if (frame_scale - 1.0).abs() > 0.001 {
+                     // Capped: the uncapped capture is the action frame.
+                     structured["screenshot_original_width"] = json!(screen_w);
                      structured["screenshot_original_height"] = json!(screen_h);
                  }
                  if let Some(b64) = b64_opt {
@@ -1064,30 +2633,144 @@ index b660607..e1c26cb 100644
 +                    });
                  }
                  let window_lines = desktop_window_lines(&windows, frame_scale);
-                 let mut frame_note = if (frame_scale - 1.0).abs() > 0.001 {
+-                let mut frame_note = if (frame_scale - 1.0).abs() > 0.001 {
++                let mut frame_note = if (frame_scale - 1.0).abs() > 0.001
++                    || (frame_scale_y - 1.0).abs() > 0.001
++                {
                      format!(
                          "; x/y for scope:\"desktop\" actions are pixels of THIS screenshot \
 -                         (mapped ×{frame_scale:.2} back to the screen automatically)"
-+                         (points inside this capped image are mapped ×{frame_scale:.2} back to \
-+                         the screen automatically; points outside it but inside the native \
-+                         desktop are accepted as native; call get_desktop_state with \
-+                         max_image_dimension:0 to switch the whole session back to native)"
++                         (points inside this capped image are mapped ×{frame_scale_x:.3} horizontally \
++                         and ×{frame_scale_y:.3} vertically back to the desktop action frame; \
++                         points outside it but inside the native desktop are accepted as native; \
++                         call get_desktop_state with max_image_dimension:0 to switch the whole \
++                         session back to native)"
                      )
                  } else {
                      String::new()
+@@ -300,6 +364,29 @@ impl Tool for GetDesktopStateTool {
+     }
+ }
+ 
++/// Build the monitor list in the shared shape from a desktop frame whose
++/// outputs already carry their logical rectangles.
++fn monitors_from_frame(frame: &crate::wayland::hyprland::DesktopFrame) -> Value {
++    Value::Array(
++        frame
++            .outputs
++            .iter()
++            .map(|output| {
++                let (frame_x, frame_y) = frame.from_layout(output.x, output.y);
++                json!({
++                    "name": output.name,
++                    "width": output.width,
++                    "height": output.height,
++                    "scale": frame.scale,
++                    "powered": true,
++                    "frame_x": frame_x,
++                    "frame_y": frame_y,
++                })
++            })
++            .collect(),
++    )
++}
++
+ /// Name a partial desktop capture in the summary and the structured result.
+ fn report_coverage(
+     coverage: crate::capture::DisplayCoverage,
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/get_window_state.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/get_window_state.rs
+index 6969887..439c14f 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/tools/get_window_state.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/get_window_state.rs
+@@ -1186,6 +1186,14 @@ impl Tool for GetWindowStateTool {
+                         "window_id={xid} pid={pid} elements={count} walk_ms={}\n",
+                         tr.elapsed_ms
+                     );
++                    if !source_trusted {
++                        header.push_str(&format!(
++                            "⚠️ degraded: no accessibility tree — {}. Use the screenshot and window-local pixel coordinates; pass include_accessibility_tree:false to skip this walk.\n",
++                            source_degraded_reason.as_deref().unwrap_or(
++                                "the application exposes no AT-SPI accessibility tree"
++                            )
++                        ));
++                    }
+                     if tr.truncated {
+                         header.push_str(&cua_driver_core::walk_budget::truncation_note(
+                             tr.truncation_reason.as_deref(),
+@@ -1231,9 +1239,13 @@ impl Tool for GetWindowStateTool {
+                     structured["tree_markdown"] = json!(tr.tree_markdown);
+ 
+                     // Elements bind to this window only when the walk proved
+-                    // the window's scope (`snapshot_binds_window`).
++                    // the window's scope (`snapshot_binds_window`) AND is a
++                    // trusted AT-SPI walk. An untrusted X11 fallback is
++                    // discovery-only and must not mint element tokens or
++                    // publish a snapshot.
+                     let target_scoped = binds_window;
+-                    if !observation_only && !target_scoped {
++                    let publish_scoped = target_scoped && source_trusted;
++                    if !observation_only && !publish_scoped {
+                         invalidated.extend(state.snapshots.remove(
+                             pid as i32,
+                             xid,
+@@ -1241,7 +1253,7 @@ impl Tool for GetWindowStateTool {
+                         ));
+                         crate::atspi::snapshot::forget_window(pid, xid);
+                     }
+-                    let (snapshot_id, replaced) = (!observation_only && target_scoped)
++                    let (snapshot_id, replaced) = (!observation_only && publish_scoped)
+                         .then(|| {
+                             state.snapshots.publish_for_session(
+                                 pid as i32,
+@@ -1408,9 +1420,12 @@ impl Tool for GetWindowStateTool {
+                         structured["degraded"] = json!(true);
+                         structured["degraded_reason"] = json!(source_degraded_reason
+                             .unwrap_or_else(|| {
+-                                "x11_property_fallback_partial: AT-SPI was unavailable and \
+-                                 Cua Driver only recovered window metadata. Treat it as \
+-                                 discovery evidence; it cannot prove checked state."
++                                "x11_property_fallback_partial: no AT-SPI application matching \
++                                 this process was registered (custom-drawn apps such as \
++                                 Ruffle/SWF expose no accessibility tree); only window metadata \
++                                 was recovered. Use the screenshot and window-local pixel \
++                                 coordinates; pass include_accessibility_tree:false to skip \
++                                 this walk."
+                                     .to_owned()
+                             }));
+                     } else if count == 0 && tr.truncated {
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/hotkey.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/hotkey.rs
-index 2719889..8d5492d 100644
+index 2719889..6f1b018 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/hotkey.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/hotkey.rs
-@@ -50,6 +50,7 @@ impl Tool for HotkeyTool {
+@@ -16,7 +16,8 @@ use super::impl_::{
+     foreground_budget, foreground_hyprland_action, foreground_hyprland_key,
+     foreground_hyprland_refusal, hyprland_foreground, input_error_result,
+     invalid_pointer_arguments, is_chromium_embedder, is_modifier, isolated_hyprland_action,
+-    isolated_hyprland_background, isolated_hyprland_refusal, key_route_result,
++    isolated_hyprland_background, isolated_hyprland_refusal, key_hold_budget, key_route_result,
++    validate_hold_ms,
+     position_named_session_keyboard_cursor, prove_token_element, resolve_cursor_key,
+     resolve_element_local_coords, spawn_blocking_bounded, stale_observed_element,
+     unavailable_chromium_background, unavailable_gtk_keyboard_background,
+@@ -50,6 +51,7 @@ impl Tool for HotkeyTool {
                      "window_id":{"type":"integer","description":"Window id from list_windows. Required with x/y or element_index; optional with element_token (the token carries it)."},
                      "keys":{"type":"array","items":{"type":"string"},"minItems":2,
                          "description":"Modifier(s) + one non-modifier key, e.g. [\"ctrl\",\"c\"]."},
-+                    "hold_ms":{"type":"integer","minimum":0,"maximum":5000,"description":"How long to hold the non-modifier key down before releasing it, in milliseconds (default 100 on Wayland/libei). Useful for apps or games that poll key state between frames."},
++                    "hold_ms":{"type":"integer","minimum":0,"maximum":30000,"description":"How long to hold the non-modifier key down before releasing it, in milliseconds (default 100 on Wayland/libei). Useful for apps or games that poll key state between frames."},
                      "element_token": cua_driver_core::tool_schema::element_token_schema(),
                      "x":{"type":"number","description":"Screenshot-pixel X — the element px action form: pixel-click there to focus, then send the combo (so e.g. Ctrl+V pastes into that field). Pass with y. Use for Chromium/Electron surfaces the background combo can't reach."},
                      "y":{"type":"number","description":"Screenshot-pixel Y (see x)."},
-@@ -82,6 +83,7 @@ impl Tool for HotkeyTool {
+@@ -63,6 +65,9 @@ impl Tool for HotkeyTool {
+ 
+     async fn invoke(&self, args: Value) -> ToolResult {
+         use cua_driver_core::tool_args::ArgsExt;
++        if let Some(refusal) = validate_hold_ms("hotkey", &args, 30_000) {
++            return refusal;
++        }
+         if args.opt_str("scope").as_deref() == Some("desktop") && args.get("pid").is_none() {
+             let input = match parse_typed_projection::<HotkeyInput>("hotkey", &args) {
+                 Ok(input) => input,
+@@ -82,14 +87,18 @@ impl Tool for HotkeyTool {
                  return ToolResult::error("keys must include at least one non-modifier key.");
              };
              let display = keys.join("+");
@@ -1095,9 +2778,11 @@ index 2719889..8d5492d 100644
              position_named_session_keyboard_cursor(&self.state, &args, 0, 0, None, None, false)
                  .await;
              let wayland = crate::wayland::is_wayland();
-@@ -89,7 +91,9 @@ impl Tool for HotkeyTool {
+             let path = if wayland { "wayland_focused" } else { "xtest" };
++            let budget = key_hold_budget(foreground_budget(1), hold_ms);
              let result =
-                 spawn_blocking_bounded("desktop hotkey", foreground_budget(1), move || {
+-                spawn_blocking_bounded("desktop hotkey", foreground_budget(1), move || {
++                spawn_blocking_bounded("desktop hotkey", budget, move || {
                      if wayland {
 -                        crate::wayland::hotkey_focused(&keys)
 +                        crate::wayland::with_key_hold_ms(hold_ms, || {
@@ -1106,7 +2791,7 @@ index 2719889..8d5492d 100644
                      } else {
                          let refs: Vec<&str> = modifiers.iter().map(String::as_str).collect();
                          crate::input::send_key_xtest(&key, &refs)
-@@ -263,6 +267,7 @@ impl Tool for HotkeyTool {
+@@ -263,6 +272,7 @@ impl Tool for HotkeyTool {
  
          let px = args.get("x").and_then(|value| value.as_f64());
          let py = args.get("y").and_then(|value| value.as_f64());
@@ -1114,7 +2799,16 @@ index 2719889..8d5492d 100644
          if px.is_some() != py.is_some() {
              return invalid_pointer_arguments(
                  "hotkey",
-@@ -435,7 +440,11 @@ impl Tool for HotkeyTool {
+@@ -423,7 +433,7 @@ impl Tool for HotkeyTool {
+ 
+         let result = spawn_blocking_bounded(
+             "hotkey",
+-            foreground_budget(1),
++            key_hold_budget(foreground_budget(1), hold_ms),
+             move || -> anyhow::Result<KeyRoute> {
+                 if crate::wayland::is_wayland() {
+                     // Native Wayland: focus the exact target, send the chord to
+@@ -435,7 +445,11 @@ impl Tool for HotkeyTool {
                          pid,
                          xid,
                          crate::interaction::session_policy().key,
@@ -1127,6 +2821,529 @@ index 2719889..8d5492d 100644
                      )
                      .map(|()| KeyRoute::Synthetic);
                  }
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/impl_.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/impl_.rs
+index 4a1169c..b5f260e 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/tools/impl_.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/impl_.rs
+@@ -37,6 +37,8 @@ use super::{
+     get_window_state::GetWindowStateTool,
+     hotkey::HotkeyTool,
+     invoke_menu::InvokeMenuTool,
++    key_down::KeyDownTool,
++    key_up::KeyUpTool,
+     kill_app::KillAppTool,
+     launch_app::LaunchAppTool,
+     list_apps::ListAppsTool,
+@@ -383,11 +385,20 @@ pub struct ToolState {
+     pub cursor_registry: Arc<CursorRegistry>,
+     pub capture_service: Arc<cua_driver_core::capture_runtime::CaptureService>,
+     pub mouse_hold: std::sync::Mutex<std::collections::HashMap<String, MouseHoldState>>,
++    pub key_holds: std::sync::Mutex<std::collections::HashMap<u32, HeldKeyState>>,
+     pub config: Arc<RwLock<DriverConfig>>,
+ }
+ 
+ impl ToolState {}
+ 
++#[derive(Clone, Debug)]
++pub struct HeldKeyState {
++    pub key: String,
++    pub code: u32,
++    pub cursor_id: String,
++    pub generation: u64,
++}
++
+ #[derive(Clone, Debug)]
+ pub struct MouseHoldState {
+     pub pid: u32,
+@@ -416,6 +427,7 @@ impl ToolState {
+             cursor_registry: Arc::new(CursorRegistry::new()),
+             capture_service,
+             mouse_hold: std::sync::Mutex::new(Default::default()),
++            key_holds: std::sync::Mutex::new(Default::default()),
+             config: Arc::new(RwLock::new(load_driver_config())),
+         })
+     }
+@@ -1361,6 +1373,45 @@ pub(crate) fn foreground_budget(chars: usize) -> std::time::Duration {
+     std::time::Duration::from_millis(12_000 + (chars as u64) * 40)
+ }
+ 
++/// Background budget for a key/chord call: a caller-requested hold keeps the
++/// worker occupied for that long, so add it on top of the base foreground
++/// budget (capped to the contract's 30 s maximum hold).
++/// Reject an explicitly out-of-range hold_ms instead of silently clamping it
++/// in the libei worker, so the published schema and live behaviour agree.
++pub(crate) fn validate_hold_ms(
++    tool: &str,
++    args: &Value,
++    maximum: u64,
++) -> Option<ToolResult> {
++    let raw = args.get("hold_ms")?;
++    let valid = raw
++        .as_u64()
++        .filter(|ms| *ms <= maximum)
++        .is_some();
++    if valid {
++        return None;
++    }
++    Some(
++        ToolResult::error(format!(
++            "{tool}: hold_ms must be an integer 0 to {maximum}"
++        ))
++        .with_structured(json!({
++            "code": "invalid_arguments",
++            "tool": tool,
++            "field": "hold_ms",
++            "minimum": 0,
++            "maximum": maximum,
++        })),
++    )
++}
++
++pub(crate) fn key_hold_budget(
++    base: std::time::Duration,
++    hold_ms: Option<u64>,
++) -> std::time::Duration {
++    base + std::time::Duration::from_millis(hold_ms.unwrap_or(0).min(30_000))
++}
++
+ /// The budget of a `type_text` call that types `chars` characters. niri's
+ /// keyboard gives itself its own deadline, which starts once the window is
+ /// focused and stops the call with how far it got; the call allows that
+@@ -5217,6 +5268,38 @@ async fn check_permissions_accepts_the_status_prompt_argument() {
+ 
+ // ── registry ─────────────────────────────────────────────────────────────────
+ 
++/// Release every explicitly held key owned by a session during session end.
++/// Failed releases stay in the map so the fallible session-end hook retries.
++pub(crate) fn release_key_holds_for_session(
++    state: &Arc<ToolState>,
++    session_id: &str,
++) -> Result<Vec<String>, String> {
++    let targets: Vec<HeldKeyState> = {
++        let mut holds = state.key_holds.lock().unwrap();
++        let mut entries: Vec<_> = holds
++            .values()
++            .filter(|held| held.cursor_id == session_id)
++            .cloned()
++            .collect();
++        entries.sort_by_key(|held| held.generation);
++        for held in &entries {
++            holds.remove(&held.code);
++        }
++        entries
++    };
++    let mut released = Vec::new();
++    for held in targets {
++        match crate::wayland::key_up_focused(&held.key) {
++            Ok(()) => released.push(held.key),
++            Err(error) => {
++                state.key_holds.lock().unwrap().insert(held.code, held);
++                return Err(error.to_string());
++            }
++        }
++    }
++    Ok(released)
++}
++
+ pub fn build_registry_with_provider(
+     compat: bool,
+     provider: Option<std::sync::Arc<dyn cua_driver_core::consent::ProtectedConsentProvider>>,
+@@ -5293,6 +5376,7 @@ pub fn build_registry_with_provider(
+         cua_driver_core::session::register_scoped_fallible_session_end_hook(
+             "linux_input",
+             move |session_id| {
++                release_key_holds_for_session(&state_for_session_end, session_id)?;
+                 if crate::wayland::is_wayland() {
+                     release_mouse_hold_for_session(
+                         &state_for_session_end,
+@@ -5437,6 +5521,12 @@ pub fn build_registry_with_provider(
+         },
+         &pid_window_candidates,
+     ));
++    r.register(Box::new(KeyDownTool {
++        state: state.clone(),
++    }));
++    r.register(Box::new(KeyUpTool {
++        state: state.clone(),
++    }));
+     r.register(pid_window_guarded(
+         SetValueTool {
+             state: state.clone(),
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/key_down.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/key_down.rs
+new file mode 100644
+index 0000000..42e3fe0
+--- /dev/null
++++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/key_down.rs
+@@ -0,0 +1,183 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 Cua AI, Inc.
++
++use async_trait::async_trait;
++use cua_driver_core::{
++    protocol::ToolResult,
++    tool::{Tool, ToolDef},
++    tool_args::ArgsExt as _,
++};
++use serde_json::{json, Value};
++use std::sync::atomic::{AtomicU64, Ordering};
++use std::sync::Arc;
++
++use super::impl_::{
++    foreground_budget, resolve_cursor_key, spawn_blocking_bounded, HeldKeyState, ToolState,
++};
++
++static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
++
++pub struct KeyDownTool {
++    pub(crate) state: Arc<ToolState>,
++}
++static KEY_DOWN_DEF: std::sync::OnceLock<ToolDef> = std::sync::OnceLock::new();
++
++const DEFAULT_MAX_HOLD_MS: u64 = 30_000;
++const MAX_EXPLICIT_HOLD_MS: u64 = 30_000;
++
++#[async_trait]
++impl Tool for KeyDownTool {
++    fn def(&self) -> &ToolDef {
++        KEY_DOWN_DEF.get_or_init(|| ToolDef {
++            name: "key_down".into(),
++            description: "Press and hold a desktop keyboard key without releasing it, returning \
++                immediately after the compositor acknowledges the press. Pair with key_up; held \
++                keys are desktop-scope (focused surface) and auto-release after max_hold_ms, on \
++                session end, or when the caller releases them. Use key_down/key_up to hold \
++                multiple keys simultaneously (e.g. A+W); use press_key for a single bounded tap."
++                .into(),
++            input_schema: json!({
++                "type":"object","required":["key"],"properties":{
++                    "session": cua_driver_core::tool_schema::session_schema(),
++                    "key":{"type":"string","description":"Key name (same names as press_key desktop scope), e.g. a, w, shift, space."},
++                    "scope":{"type":"string","enum":["desktop"],"default":"desktop","description":"Explicit holds are desktop-scope only (focused surface)."},
++                    "max_hold_ms":{"type":"integer","minimum":50,"maximum":30000,"description":"Safety auto-release after this many ms if key_up is not called. Default 30000."}
++                },"additionalProperties":false
++            }),
++            read_only: false,
++            destructive: true,
++            idempotent: false,
++            open_world: true,
++        })
++    }
++
++    async fn invoke(&self, args: Value) -> ToolResult {
++        if let Some(scope) = args.get("scope").and_then(Value::as_str) {
++            if scope != "desktop" {
++                return ToolResult::error("key_down supports only scope:\"desktop\" (focused surface).")
++                    .with_structured(json!({"code":"invalid_arguments"}));
++            }
++        }
++        if let Some(key) = ["pid", "window_id", "element_token", "x", "y", "modifiers", "delivery_mode", "target"]
++            .iter()
++            .find(|key| args.get(**key).is_some())
++        {
++            return ToolResult::error(format!(
++                "key_down is desktop-scope only and does not accept `{key}`; release or press through press_key for window-targeted chords."
++            ))
++            .with_structured(json!({"code":"invalid_arguments"}));
++        }
++        let key = match args.require_str("key") {
++            Ok(key) => key.to_lowercase(),
++            Err(error) => return error,
++        };
++        let max_hold_ms = args.opt_u64("max_hold_ms").unwrap_or(DEFAULT_MAX_HOLD_MS);
++        if !(50..=MAX_EXPLICIT_HOLD_MS).contains(&max_hold_ms) {
++            return ToolResult::error(format!(
++                "max_hold_ms must be 50 to {MAX_EXPLICIT_HOLD_MS}"
++            ))
++            .with_structured(json!({"code":"invalid_arguments"}));
++        }
++        let Some(code) = crate::wayland::key_evdev_code(&key) else {
++            return ToolResult::error(format!(
++                "no evdev keycode mapping for key '{key}' (desktop key hold)"
++            ))
++            .with_structured(json!({"code":"invalid_arguments"}));
++        };
++        let cursor_id = resolve_cursor_key(&args);
++        let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
++        {
++            let mut holds = self.state.key_holds.lock().unwrap();
++            if let Some(held) = holds.get(&code) {
++                return ToolResult::error(format!(
++                    "Key '{}' is already held (by cursor '{}'). Release it with key_up first.",
++                    held.key, held.cursor_id
++                ))
++                .with_structured(json!({
++                    "code":"key_already_down",
++                    "key": held.key,
++                    "held_by": held.cursor_id,
++                }));
++            }
++            holds.insert(
++                code,
++                HeldKeyState {
++                    key: key.clone(),
++                    code,
++                    cursor_id: cursor_id.clone(),
++                    generation,
++                },
++            );
++        }
++        let key_for_task = key.clone();
++        let result = spawn_blocking_bounded("key_down", foreground_budget(1), move || {
++            crate::wayland::key_down_focused(&key_for_task)
++        })
++        .await;
++        match result {
++            Ok(Ok(())) => {
++                let state = self.state.clone();
++                let timer_key = key.clone();
++                tokio::spawn(async move {
++                    tokio::time::sleep(std::time::Duration::from_millis(max_hold_ms)).await;
++                    let expired = {
++                        let mut holds = state.key_holds.lock().unwrap();
++                        if holds
++                            .get(&code)
++                            .is_some_and(|held| held.generation == generation)
++                        {
++                            holds.remove(&code)
++                        } else {
++                            None
++                        }
++                    };
++                    if let Some(held) = expired {
++                        let _ = tokio::task::spawn_blocking(move || {
++                            crate::wayland::key_up_focused(&held.key)
++                        })
++                        .await;
++                    }
++                });
++                let held: Vec<String> = {
++                    let mut names: Vec<(u64, String)> = self
++                        .state
++                        .key_holds
++                        .lock()
++                        .unwrap()
++                        .values()
++                        .map(|held| (held.generation, held.key.clone()))
++                        .collect();
++                    names.sort();
++                    names.into_iter().map(|(_, name)| name).collect()
++                };
++                ToolResult::text(format!(
++                    "Held desktop key '{key}' down (held keys: {}; auto-releases in {} ms if not released). Call key_up to release.",
++                    held.join(", "),
++                    max_hold_ms
++                ))
++                .with_structured(json!({
++                    "scope":"desktop",
++                    "path":"wayland_focused",
++                    "effect":"unverifiable",
++                    "key": timer_key,
++                    "held_keys": held,
++                }))
++            }
++            Ok(Err(error)) => {
++                let mut holds = self.state.key_holds.lock().unwrap();
++                if holds.get(&code).is_some_and(|held| held.generation == generation) {
++                    holds.remove(&code);
++                }
++                ToolResult::error(error.to_string())
++                    .with_structured(json!({"code":"key_hold_unavailable"}))
++            }
++            Err(error) => {
++                let mut holds = self.state.key_holds.lock().unwrap();
++                if holds.get(&code).is_some_and(|held| held.generation == generation) {
++                    holds.remove(&code);
++                }
++                ToolResult::error(format!("Task error: {error}"))
++            }
++        }
++    }
++}
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/key_up.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/key_up.rs
+new file mode 100644
+index 0000000..eefef05
+--- /dev/null
++++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/key_up.rs
+@@ -0,0 +1,180 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 Cua AI, Inc.
++
++use async_trait::async_trait;
++use cua_driver_core::{
++    protocol::ToolResult,
++    tool::{Tool, ToolDef},
++    tool_args::ArgsExt as _,
++};
++use serde_json::{json, Value};
++use std::sync::Arc;
++
++use super::impl_::{
++    foreground_budget, resolve_cursor_key, spawn_blocking_bounded, ToolState,
++};
++
++pub struct KeyUpTool {
++    pub(crate) state: Arc<ToolState>,
++}
++static KEY_UP_DEF: std::sync::OnceLock<ToolDef> = std::sync::OnceLock::new();
++
++#[async_trait]
++impl Tool for KeyUpTool {
++    fn def(&self) -> &ToolDef {
++        KEY_UP_DEF.get_or_init(|| ToolDef {
++            name: "key_up".into(),
++            description: "Release a key held with key_down (or all:true to release every key held \
++                by this session/cursor). Desktop-scope only. Returns the keys still held."
++                .into(),
++            input_schema: json!({
++                "type":"object","properties":{
++                    "session": cua_driver_core::tool_schema::session_schema(),
++                    "key":{"type":"string","description":"Key name to release (same names as key_down)."},
++                    "all":{"type":"boolean","description":"Release every key held by this session/cursor."},
++                    "scope":{"type":"string","enum":["desktop"],"default":"desktop","description":"Explicit holds are desktop-scope only."}
++                },"additionalProperties":false
++            }),
++            read_only: false,
++            destructive: true,
++            idempotent: false,
++            open_world: true,
++        })
++    }
++
++    async fn invoke(&self, args: Value) -> ToolResult {
++        if let Some(scope) = args.get("scope").and_then(Value::as_str) {
++            if scope != "desktop" {
++                return ToolResult::error("key_up supports only scope:\"desktop\" (focused surface).")
++                    .with_structured(json!({"code":"invalid_arguments"}));
++            }
++        }
++        if let Some(key) = ["pid", "window_id", "element_token", "x", "y", "modifiers", "delivery_mode", "target"]
++            .iter()
++            .find(|key| args.get(**key).is_some())
++        {
++            return ToolResult::error(format!(
++                "key_up is desktop-scope only and does not accept `{key}`."
++            ))
++            .with_structured(json!({"code":"invalid_arguments"}));
++        }
++        let cursor_id = resolve_cursor_key(&args);
++        let all = args.bool_or("all", false);
++        let requested_key = args.get("key").and_then(Value::as_str);
++        if all == requested_key.is_some() {
++            return ToolResult::error("key_up requires exactly one of `key` or `all:true`.")
++                .with_structured(json!({"code":"invalid_arguments"}));
++        }
++        let targets = if all {
++            let holds = self.state.key_holds.lock().unwrap();
++            let mut entries: Vec<_> = holds
++                .values()
++                .filter(|held| held.cursor_id == cursor_id)
++                .cloned()
++                .collect();
++            entries.sort_by_key(|held| held.generation);
++            if entries.is_empty() {
++                return ToolResult::text("No keys are currently held by this session/cursor.")
++                    .with_structured(json!({"scope":"desktop","path":"wayland_focused"}));
++            }
++            entries
++        } else {
++            let key = requested_key.unwrap_or_default().to_lowercase();
++            let Some(code) = crate::wayland::key_evdev_code(&key) else {
++                return ToolResult::error(format!(
++                    "no evdev keycode mapping for key '{key}' (desktop key hold)"
++                ))
++                .with_structured(json!({"code":"invalid_arguments"}));
++            };
++            let held = {
++                let mut holds = self.state.key_holds.lock().unwrap();
++                match holds.get(&code) {
++                    Some(held) if held.cursor_id == cursor_id => holds.remove(&code).unwrap(),
++                    Some(held) => {
++                        return ToolResult::error(format!(
++                            "Key '{}' is held by cursor '{}', not this session/cursor.",
++                            held.key, held.cursor_id
++                        ))
++                        .with_structured(json!({
++                            "code":"key_not_owned",
++                            "key": held.key,
++                            "held_by": held.cursor_id,
++                        }))
++                    }
++                    None => {
++                        return ToolResult::error(format!("Key '{key}' is not currently held."))
++                            .with_structured(json!({"code":"key_not_held","key": key}))
++                    }
++                }
++            };
++            vec![held]
++        };
++
++        let mut released = Vec::new();
++        let mut failed: Option<String> = None;
++        for held in targets {
++            let release_key = held.key.clone();
++            let result = spawn_blocking_bounded("key_up", foreground_budget(1), move || {
++                crate::wayland::key_up_focused(&release_key)
++            })
++            .await;
++            match result {
++                Ok(Ok(())) => {
++                    let mut holds = self.state.key_holds.lock().unwrap();
++                    if holds
++                        .get(&held.code)
++                        .is_some_and(|entry| entry.generation == held.generation)
++                    {
++                        holds.remove(&held.code);
++                    }
++                    released.push(held.key);
++                }
++                Ok(Err(error)) => {
++                    failed = Some(error.to_string());
++                    break;
++                }
++                Err(error) => {
++                    failed = Some(format!("Task error: {error}"));
++                    break;
++                }
++            }
++        }
++        let held_keys: Vec<String> = {
++            let mut names: Vec<(u64, String)> = self
++                .state
++                .key_holds
++                .lock()
++                .unwrap()
++                .values()
++                .filter(|held| held.cursor_id == cursor_id)
++                .map(|held| (held.generation, held.key.clone()))
++                .collect();
++            names.sort();
++            names.into_iter().map(|(_, name)| name).collect()
++        };
++        if let Some(error) = failed {
++            let mut text = format!("Failed to release held key: {error}");
++            if !released.is_empty() {
++                text.push_str(&format!(" (released: {})", released.join(", ")));
++            }
++            return ToolResult::error(text).with_structured(json!({
++                "scope":"desktop",
++                "path":"wayland_focused",
++                "released": released,
++                "held_keys": held_keys,
++            }));
++        }
++        ToolResult::text(format!(
++            "Released desktop key(s): {}. Still held: {}.",
++            released.join(", "),
++            if held_keys.is_empty() { "none".to_owned() } else { held_keys.join(", ") }
++        ))
++        .with_structured(json!({
++            "scope":"desktop",
++            "path":"wayland_focused",
++            "effect":"unverifiable",
++            "released": released,
++            "held_keys": held_keys,
++        }))
++    }
++}
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/launch_app.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/launch_app.rs
 index 7658272..3a3ce9e 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/launch_app.rs
@@ -1151,8 +3368,23 @@ index 7658272..3a3ce9e 100644
      let child = launch.spawn()?;
      let pid = child.id();
      reap_in_background(child);
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/mod.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/mod.rs
+index 944a9b8..d336d61 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/tools/mod.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/mod.rs
+@@ -40,6 +40,10 @@ mod impl_;
+ #[cfg(target_os = "linux")]
+ mod invoke_menu;
+ #[cfg(target_os = "linux")]
++mod key_down;
++#[cfg(target_os = "linux")]
++mod key_up;
++#[cfg(target_os = "linux")]
+ mod kill_app;
+ #[cfg(target_os = "linux")]
+ mod launch_app;
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs
-index 88e9991..b8e4699 100644
+index 88e9991..ffef274 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs
 @@ -37,6 +37,12 @@ enum CursorControlScope {
@@ -1168,27 +3400,73 @@ index 88e9991..b8e4699 100644
          _ => CursorControlScope::Agent,
      }
  }
-@@ -53,6 +59,7 @@ impl Tool for MoveCursorTool {
+@@ -53,7 +59,8 @@ impl Tool for MoveCursorTool {
                  "session": cua_driver_core::tool_schema::session_schema(),
                  "cursor_id":{"type":"string","description":"Cursor instance to move. Default: 'default'."},
                  "scope":{"type":"string","enum":["window","desktop"],"default":"window","description":"\"window\" (default) moves only the agent cursor overlay; \"desktop\" moves the real OS pointer."},
+-                "dwell_ms":{"type":"integer","minimum":50,"maximum":5000,"description":"X11 only (window target, or scope=desktop): how long to wait for the app to react (tooltips need about 500-700 ms) before the call reads the result. Default 900. The call returns as soon as a tooltip has appeared and painted."}
 +                "coordinate_frame": super::impl_::coordinate_frame_schema(),
-                 "dwell_ms":{"type":"integer","minimum":50,"maximum":5000,"description":"X11 only (window target, or scope=desktop): how long to wait for the app to react (tooltips need about 500-700 ms) before the call reads the result. Default 900. The call returns as soon as a tooltip has appeared and painted."}
++                "dwell_ms":{"type":"integer","minimum":50,"maximum":5000,"description":"How long to wait after moving the pointer for the app to react. On X11 desktop hover it waits for a tooltip (default 900); on Wayland desktop scope it sleeps for the given ms (default 0) so a rollover/hover transition can be observed before the next action."}
              },"additionalProperties":false}),
              read_only: false, destructive: false, idempotent: true, open_world: false,
+         })
+@@ -76,6 +83,13 @@ impl Tool for MoveCursorTool {
+                     return self.desktop_hover_x11(&args, (xi, yi), dwell).await;
+                 }
+             }
++            let wayland_dwell_ms = if wayland {
++                args.get("dwell_ms")
++                    .and_then(Value::as_u64)
++                    .map(|ms| ms.clamp(50, 5000))
++            } else {
++                None
++            };
+             let result = spawn_blocking_bounded("move_cursor", foreground_budget(0), move || {
+                 // Only the Wayland routes read the input space.
+                 let space = if wayland {
+@@ -88,6 +102,9 @@ impl Tool for MoveCursorTool {
+             .await;
+             return match result {
+                 Ok(Ok(transport)) => {
++                    if let Some(ms) = wayland_dwell_ms {
++                        tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
++                    }
+                     ToolResult::text(format!("Moved the real desktop pointer to ({xi}, {yi})."))
+                         .with_action_record(ActionExecutionRecord::cursor_move(transport, &args))
+                 }
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/press_key.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/press_key.rs
-index a512c50..3a3df0d 100644
+index a512c50..492e871 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/press_key.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/press_key.rs
-@@ -68,6 +68,7 @@ impl Tool for PressKeyTool {
+@@ -17,7 +17,8 @@ use super::impl_::{
+     foreground_hyprland_action, foreground_hyprland_key, foreground_hyprland_refusal,
+     hyprland_foreground, inject_terminal_input, input_error_result, invalid_pointer_arguments,
+     isolated_hyprland_action, isolated_hyprland_background, isolated_hyprland_refusal,
+-    key_route_result, position_named_session_keyboard_cursor, prove_token_element,
++    key_hold_budget, key_route_result, position_named_session_keyboard_cursor, prove_token_element,
++    validate_hold_ms,
+     resolve_cursor_key, spawn_blocking_bounded, split_key_combo, stale_observed_element,
+     unavailable_chromium_background, unavailable_gtk_keyboard_background,
+     unavailable_qt_shortcut_background, unavailable_wayland_focused_input_background,
+@@ -68,6 +69,7 @@ impl Tool for PressKeyTool {
                      "window_id":{"type":"integer","description":"Window id from list_windows. Required with x/y or element_index; optional with element_token (the token carries it)."},
                      "key":{"type":"string","description":"Key name: enter/return, tab, escape, space, backspace, delete, insert, home, end, pageup, pagedown, up, down, left, right, f1-f12, or any single ASCII character."},
                      "modifiers":{"type":"array","items":{"type":"string"},"description":"Modifier keys held while the key is pressed: ctrl, shift, alt, super."},
-+                    "hold_ms":{"type":"integer","minimum":0,"maximum":5000,"description":"How long to hold the key down before releasing it, in milliseconds (default 100 on Wayland/libei). Useful for apps or games that poll key state between frames."},
++                    "hold_ms":{"type":"integer","minimum":0,"maximum":30000,"description":"How long to hold the key down before releasing it, in milliseconds (default 100 on Wayland/libei). Useful for apps or games that poll key state between frames."},
                      "element_token": cua_driver_core::tool_schema::element_token_schema(),
                      "x":{"type":"number","description":"Pixel X — the element px action form: pixel-click there to focus, then send the key. Use when the key must go to a Chromium/Electron surface the AX path can't focus. Pass with y, no element_token. Window-local pixels by default (same convention as click); for get_desktop_state pixels pass scope:\"desktop\" (or coordinate_frame:\"desktop\")."},
                      "y":{"type":"number","description":"Pixel Y (see x)."},
-@@ -93,6 +94,7 @@ impl Tool for PressKeyTool {
+@@ -82,6 +84,9 @@ impl Tool for PressKeyTool {
+ 
+     async fn invoke(&self, args: Value) -> ToolResult {
+         use cua_driver_core::tool_args::ArgsExt;
++        if let Some(refusal) = validate_hold_ms("press_key", &args, 30_000) {
++            return refusal;
++        }
+         if (args.opt_str("scope").as_deref() == Some("desktop")
+             || coordinate_frame_is_desktop(&args))
+             && args.get("pid").is_none()
+@@ -93,18 +98,24 @@ impl Tool for PressKeyTool {
              let key = input.key;
              let display = key.clone();
              let modifiers = input.modifiers.unwrap_or_default();
@@ -1196,9 +3474,11 @@ index a512c50..3a3df0d 100644
              position_named_session_keyboard_cursor(&self.state, &args, 0, 0, None, None, false)
                  .await;
              let wayland = crate::wayland::is_wayland();
-@@ -100,11 +102,15 @@ impl Tool for PressKeyTool {
+             let path = if wayland { "wayland_focused" } else { "xtest" };
++            let budget = key_hold_budget(foreground_budget(1), hold_ms);
              let result =
-                 spawn_blocking_bounded("desktop press_key", foreground_budget(1), move || {
+-                spawn_blocking_bounded("desktop press_key", foreground_budget(1), move || {
++                spawn_blocking_bounded("desktop press_key", budget, move || {
                      if wayland && modifiers.is_empty() {
 -                        crate::wayland::press_key_focused(&key)
 +                        crate::wayland::with_key_hold_ms(hold_ms, || {
@@ -1214,7 +3494,7 @@ index a512c50..3a3df0d 100644
                      } else {
                          let refs: Vec<&str> = modifiers.iter().map(String::as_str).collect();
                          crate::input::send_key_xtest(&key, &refs)
-@@ -128,6 +134,7 @@ impl Tool for PressKeyTool {
+@@ -128,6 +139,7 @@ impl Tool for PressKeyTool {
          let mut mods: Vec<String> = args.str_array("modifiers");
          let (combo_mods, key) = split_key_combo(&key);
          mods.extend(combo_mods);
@@ -1222,7 +3502,17 @@ index a512c50..3a3df0d 100644
  
          // Resolve the element token into both its owning window and exact
          // child. Foreground delivery establishes child focus inside the
-@@ -386,9 +393,11 @@ impl Tool for PressKeyTool {
+@@ -372,7 +384,8 @@ impl Tool for PressKeyTool {
+             let key_w = key.clone();
+             let chord = press_key_chord(&mods, &key);
+             let element = token.clone();
+-            let result = spawn_blocking_bounded("press_key", foreground_budget(1), move || {
++            let budget = key_hold_budget(foreground_budget(1), hold_ms);
++            let result = spawn_blocking_bounded("press_key", budget, move || {
+                 crate::interaction::with_target_foreground(
+                     pid,
+                     xid,
+@@ -386,9 +399,11 @@ impl Tool for PressKeyTool {
                                  );
                              }
                          }
@@ -1237,10 +3527,28 @@ index a512c50..3a3df0d 100644
                          })
                      },
                  )
+@@ -415,7 +430,7 @@ impl Tool for PressKeyTool {
+         let deliver_fg = delivery.is_foreground();
+         let result = spawn_blocking_bounded(
+             "press_key",
+-            foreground_budget(1),
++            key_hold_budget(foreground_budget(1), hold_ms),
+             move || -> anyhow::Result<KeyRoute> {
+             if resolved_element_index.is_none()
+                 && mods.is_empty()
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs
-index 94e5ca5..ec27c16 100644
+index 94e5ca5..bbbc22a 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs
+@@ -24,7 +24,7 @@ use super::impl_::{
+     stale_observed_element, text_typing_budget, unavailable_chromium_background,
+     unavailable_wayland_focused_input_background, unavailable_webkit_keyboard_background,
+     values_agree, with_cleanup_warning, KeyRoute, ToolState,
+-};
++    validate_hold_ms,};
+ 
+ /// What the Qt5 synthetic-focus workaround did: the AT-SPI write's own
+ /// outcome, and the error of the FocusOut sent after it, if any.
 @@ -132,6 +132,12 @@ fn paced_extra(chars: usize, pacing: crate::input::TypePacing) -> std::time::Dur
      std::time::Duration::from_millis(pacing.delay_ms.saturating_mul(chars as u64))
  }
@@ -1263,7 +3571,17 @@ index 94e5ca5..ec27c16 100644
                      "literal":{"type":"boolean","description":"Type text exactly as given; by default a trailing run of unbalanced agent-protocol closing tags is dropped."},
                      "element_token": cua_driver_core::tool_schema::element_token_schema(),
                      "x":{"type":"number","description":"Pixel X of the field to type into — the element px action form. Pass x,y (no element_token) and the tool pixel-clicks there to establish real renderer focus, then types. Use for Chromium/Electron inputs the AX path can't reach. Window-local pixels of the target window's own get_window_state screenshot by default (same convention as click); for get_desktop_state pixels pass scope:\"desktop\" (or coordinate_frame:\"desktop\") — a bare pid+x/y is otherwise misinterpreted as window-local and can focus the wrong widget."},
-@@ -370,16 +378,22 @@ impl Tool for TypeTextTool {
+@@ -359,6 +367,9 @@ impl Tool for TypeTextTool {
+ 
+     async fn invoke(&self, args: Value) -> ToolResult {
+         use cua_driver_core::tool_args::ArgsExt;
++        if let Some(refusal) = validate_hold_ms("type_text", &args, 500) {
++            return refusal;
++        }
+         let pacing = crate::input::TypePacing::from_args(&args);
+         if (args.opt_str("scope").as_deref() == Some("desktop")
+             || coordinate_frame_is_desktop(&args))
+@@ -370,16 +381,22 @@ impl Tool for TypeTextTool {
              };
              let text = cua_driver_core::text_sanitize::strip_unless_literal(&input.text, &args)
                  .into_owned();
@@ -1288,7 +3606,7 @@ index 94e5ca5..ec27c16 100644
                      } else {
                          crate::input::send_type_text_xtest_paced(&text, pacing)
                      }
-@@ -404,6 +418,9 @@ impl Tool for TypeTextTool {
+@@ -404,6 +421,9 @@ impl Tool for TypeTextTool {
          // cua_driver_core::text_sanitize docs for rationale.
          let text =
              cua_driver_core::text_sanitize::strip_unless_literal(&text_raw, &args).into_owned();
@@ -1298,7 +3616,7 @@ index 94e5ca5..ec27c16 100644
          let resolved = match self.state.snapshots.resolve(pid as i32, &args) {
              Ok(r) => r,
              Err(e) => return e,
-@@ -742,7 +759,9 @@ impl Tool for TypeTextTool {
+@@ -742,7 +762,9 @@ impl Tool for TypeTextTool {
                  let text_w = text.clone();
                  let result = spawn_blocking_bounded(
                      "type_text",
@@ -1309,7 +3627,7 @@ index 94e5ca5..ec27c16 100644
                      move || {
                          crate::interaction::with_target_foreground(
                              pid,
-@@ -754,9 +773,15 @@ impl Tool for TypeTextTool {
+@@ -754,9 +776,15 @@ impl Tool for TypeTextTool {
                                      "AT-SPI Component.GrabFocus returned false for element {idx}"
                                  );
                                  }
@@ -1328,7 +3646,7 @@ index 94e5ca5..ec27c16 100644
                              },
                          )
                      },
-@@ -831,7 +856,9 @@ impl Tool for TypeTextTool {
+@@ -831,7 +859,9 @@ impl Tool for TypeTextTool {
              let element = token.clone();
              let result = spawn_blocking_bounded(
                  "type_text",
@@ -1339,7 +3657,7 @@ index 94e5ca5..ec27c16 100644
                  move || {
                      crate::interaction::with_target_foreground(
                          pid,
-@@ -846,9 +873,15 @@ impl Tool for TypeTextTool {
+@@ -846,9 +876,15 @@ impl Tool for TypeTextTool {
                                      );
                                  }
                              }
@@ -1359,7 +3677,7 @@ index 94e5ca5..ec27c16 100644
                      )
                  },
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/libei.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/libei.rs
-index f2c945f..f13986f 100644
+index f2c945f..bd9778d 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/wayland/libei.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/libei.rs
 @@ -143,10 +143,12 @@ enum Cmd {
@@ -1465,7 +3783,7 @@ index f2c945f..f13986f 100644
      validate_key_sequence(transitions)?;
      if transitions.is_empty() {
          return Ok(());
-@@ -450,6 +492,7 @@ pub fn key_sequence(transitions: &[KeyTransition]) -> anyhow::Result<()> {
+@@ -450,12 +492,25 @@ pub fn key_sequence(transitions: &[KeyTransition]) -> anyhow::Result<()> {
      tx()?
          .send(Cmd::KeySequence {
              transitions: transitions.to_vec(),
@@ -1473,7 +3791,25 @@ index f2c945f..f13986f 100644
              reply: tx_r,
          })
          .map_err(|e| anyhow::anyhow!("libei worker channel closed: {e}"))?;
-@@ -467,6 +510,7 @@ fn validate_key_sequence(transitions: &[KeyTransition]) -> anyhow::Result<()> {
+     wait_for_reply(rx_r)
+ }
+ 
++/// Press a key without releasing it. The caller is responsible for a matching
++/// `key_up` (bounded in the platform tool by an auto-release timer and
++/// session-end cleanup).
++pub fn key_down(keycode: u32) -> anyhow::Result<()> {
++    key_sequence(&[KeyTransition::Press(keycode)], 0)
++}
++
++/// Release a key previously pressed with [`key_down`].
++pub fn key_up(keycode: u32) -> anyhow::Result<()> {
++    key_sequence(&[KeyTransition::Release(keycode)], 0)
++}
++
+ fn validate_key_sequence(transitions: &[KeyTransition]) -> anyhow::Result<()> {
+     if transitions.len() > MAX_KEY_SEQUENCE_TRANSITIONS {
+         anyhow::bail!(
+@@ -467,6 +522,7 @@ fn validate_key_sequence(transitions: &[KeyTransition]) -> anyhow::Result<()> {
      Ok(())
  }
  
@@ -1481,8 +3817,21 @@ index f2c945f..f13986f 100644
  fn emit_key_transitions(transitions: &[KeyTransition], mut emit: impl FnMut(KeyTransition, u64)) {
      for (frame, transition) in transitions.iter().copied().enumerate() {
          emit(transition, frame as u64);
-@@ -1122,6 +1166,10 @@ impl EisState {
+@@ -1119,9 +1175,23 @@ impl EisState {
+                     require_device_interface::<reis::ei::PointerAbsolute>(&self.devices, &device)?;
+                 let btn = require_device_interface::<reis::ei::Button>(&self.devices, &device)?;
+ 
++                // Motion and press go in separate frames with a short dwell.
++                // Apps that track hover/rollover (Flash/SWF, egui) need to see
++                // the pointer arrive before the button press; sending motion
++                // and press in one frame can be coalesced into a hover-only
++                // event. A drag already separates them; a click must match.
                  ptr_abs.motion_absolute(*x as f32, *y as f32);
++                device.frame(serial, event_time_us());
++                if let Some(context) = self.context.as_ref() {
++                    let _ = context.flush();
++                }
++                crate::interaction::pause(Duration::from_millis(PRE_PRESS_DWELL_MS));
                  btn.button(button.to_evdev(), reis::ei::button::ButtonState::Press);
                  device.frame(serial, event_time_us());
 +                if let Some(context) = self.context.as_ref() {
@@ -1492,7 +3841,7 @@ index f2c945f..f13986f 100644
                  btn.button(button.to_evdev(), reis::ei::button::ButtonState::Released);
                  device.frame(serial, event_time_us());
              }
-@@ -1198,7 +1246,9 @@ impl EisState {
+@@ -1198,7 +1268,9 @@ impl EisState {
                  scroll.scroll(*dx as f32, *dy as f32);
                  device.frame(serial, event_time_us());
              }
@@ -1503,7 +3852,7 @@ index f2c945f..f13986f 100644
                  let device = self.device_with_interface("ei_keyboard").ok_or_else(|| {
                      anyhow::anyhow!("no EIS keyboard device negotiated yet — wait for handshake")
                  })?;
-@@ -1207,17 +1257,48 @@ impl EisState {
+@@ -1207,17 +1279,48 @@ impl EisState {
  
                  kb.key(*keycode, reis::ei::keyboard::KeyState::Press);
                  device.frame(serial, event_time_us());
@@ -1555,7 +3904,7 @@ index f2c945f..f13986f 100644
                      let (keycode, state) = match transition {
                          KeyTransition::Press(keycode) => {
                              (keycode, reis::ei::keyboard::KeyState::Press)
-@@ -1228,7 +1309,11 @@ impl EisState {
+@@ -1228,7 +1331,11 @@ impl EisState {
                      };
                      kb.key(keycode, state);
                      device.frame(serial, event_time_us());
@@ -1568,7 +3917,7 @@ index f2c945f..f13986f 100644
              }
              Cmd::TypeText { .. } | Cmd::Shutdown => {}
          }
-@@ -1293,10 +1378,13 @@ impl EisState {
+@@ -1293,10 +1400,13 @@ impl EisState {
      }
  
      fn send_tap(&self, code: u32) -> anyhow::Result<()> {
@@ -1586,7 +3935,7 @@ index f2c945f..f13986f 100644
      }
  
      fn poll_timeout(&self) -> Duration {
-@@ -1334,6 +1422,7 @@ impl EisState {
+@@ -1334,6 +1444,7 @@ impl EisState {
                      settle,
                      next_step_at: Instant::now(),
                      unacknowledged: None,
@@ -1594,7 +3943,7 @@ index f2c945f..f13986f 100644
                      ticket,
                      action,
                      reply,
-@@ -1385,7 +1474,10 @@ impl EisState {
+@@ -1385,7 +1496,10 @@ impl EisState {
              return Ok((vec![TextStep::Utf8(text.into_owned())], Duration::ZERO));
          }
          let ei_text = self.device_with_interface("ei_text").is_some();
@@ -1606,7 +3955,7 @@ index f2c945f..f13986f 100644
          if keys_only || text.contains('\n') {
              // Return is a key too, so a line break needs a keyboard state keys can trust.
              let (map, keyboard) = match &self.keymap {
-@@ -1438,8 +1530,8 @@ impl EisState {
+@@ -1438,8 +1552,8 @@ impl EisState {
              return Ok(false);
          }
          let callback = match &job.action {
@@ -1617,7 +3966,7 @@ index f2c945f..f13986f 100644
          };
          let chars = step.chars();
          job.steps.pop_front();
-@@ -1449,7 +1541,11 @@ impl EisState {
+@@ -1449,7 +1563,11 @@ impl EisState {
  
      /// Send one step and ask EIS to acknowledge it. Its keys are all released by
      /// the end of the step, so stopping between steps leaves nothing held.
@@ -1630,7 +3979,7 @@ index f2c945f..f13986f 100644
          let serial = self.last_serial;
          match step {
              TextStep::Utf8(text) => {
-@@ -1460,7 +1556,7 @@ impl EisState {
+@@ -1460,7 +1578,7 @@ impl EisState {
                  device.frame(serial, event_time_us());
              }
              TextStep::Return => self.send_tap(KEY_ENTER)?,
@@ -1639,7 +3988,7 @@ index f2c945f..f13986f 100644
          }
          let (Some(connection), Some(context)) = (&self.connection, &self.context) else {
              anyhow::bail!("EIS connection unavailable for input acknowledgement");
-@@ -1470,22 +1566,44 @@ impl EisState {
+@@ -1470,22 +1588,44 @@ impl EisState {
          Ok(callback)
      }
  
@@ -1687,7 +4036,7 @@ index f2c945f..f13986f 100644
          }
          Ok(())
      }
-@@ -1591,8 +1709,29 @@ const NOT_ACKNOWLEDGED: &str = "EIS did not acknowledge input within 5s; deliver
+@@ -1591,8 +1731,31 @@ const NOT_ACKNOWLEDGED: &str = "EIS did not acknowledge input within 5s; deliver
  /// Text and keys reach an app by separate paths, so each part gets time to land
  /// before the next one is sent.
  const PART_SETTLE: Duration = Duration::from_millis(50);
@@ -1705,8 +4054,10 @@ index f2c945f..f13986f 100644
 +/// span a 24 fps Flash frame so SWF buttons (which observe button state per
 +/// frame) see the press before the release.
 +const CLICK_HOLD_MS: u64 = 70;
++/// Short settle between the pointer-arrival frame and the press frame.
++const PRE_PRESS_DWELL_MS: u64 = 20;
 +/// Upper bound on a caller-requested key hold.
-+const MAX_KEY_HOLD_MS: u64 = 5_000;
++const MAX_KEY_HOLD_MS: u64 = 30_000;
 +/// Upper bound on a per-character hold for `type_text` (each key blocks the
 +/// libei worker for the hold, so text holds stay short).
 +const MAX_TEXT_KEY_HOLD_MS: u64 = 500;
@@ -1718,7 +4069,7 @@ index f2c945f..f13986f 100644
  const KEY_ENTER: u32 = 28;
  
  /// A piece of a text going out, acknowledged by EIS before the next.
-@@ -1619,6 +1758,8 @@ struct TextJob {
+@@ -1619,6 +1782,8 @@ struct TextJob {
      total: usize,
      done: usize,
      next_step_at: Instant,
@@ -1727,7 +4078,7 @@ index f2c945f..f13986f 100644
      /// The step EIS has not acknowledged: its callback, when it went, its characters.
      unacknowledged: Option<(reis::ei::Callback, Instant, usize)>,
      ticket: Arc<TextTicket>,
-@@ -2838,6 +2979,8 @@ mod typing_route_tests {
+@@ -2838,6 +3003,8 @@ mod typing_route_tests {
              active_layout: Some(DE),
              lock_keys: Some(LockKeys::default()),
              window_bound: false,
@@ -1736,7 +4087,7 @@ index f2c945f..f13986f 100644
          };
  
          // The first text taps Shift, once, to see if the compositor reports it.
-@@ -2877,6 +3020,8 @@ mod typing_route_tests {
+@@ -2877,6 +3044,8 @@ mod typing_route_tests {
              active_layout: Some(0),
              lock_keys: None,
              window_bound: false,
@@ -1745,8 +4096,85 @@ index f2c945f..f13986f 100644
          };
  
          // A held Shift would turn digits into symbols too, so nothing goes out.
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/logical_layout.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/logical_layout.rs
+index 91fb2fd..c1dc757 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/wayland/logical_layout.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/logical_layout.rs
+@@ -321,6 +321,9 @@ impl DistortedCapture {
+ pub(crate) struct DesktopLayout {
+     pub compositor: Compositor,
+     pub frame: DesktopFrame,
++    /// Monitor list in the shape `get_screen_size` publishes, derived from the
++    /// same layout read as `frame`.
++    pub monitors: serde_json::Value,
+     pub distorted: Option<DistortedCapture>,
+ }
+ 
+@@ -374,13 +377,36 @@ pub(crate) fn desktop_layout() -> anyhow::Result<Option<DesktopLayout>> {
+         Compositor::KWin => distorted_capture(&outputs, super::kwin_helper::support_information),
+         Compositor::Mutter => None,
+     };
++    let frame = frame_of(compositor, &outputs)?;
++    let monitors = monitor_report(&frame, &outputs);
+     Ok(Some(DesktopLayout {
+         compositor,
+-        frame: frame_of(compositor, &outputs)?,
++        frame,
++        monitors,
+         distorted,
+     }))
+ }
+ 
++fn monitor_report(frame: &DesktopFrame, outputs: &[OutputRect]) -> serde_json::Value {
++    serde_json::Value::Array(
++        outputs
++            .iter()
++            .map(|output| {
++                let (frame_x, frame_y) = frame.from_layout(output.x, output.y);
++                serde_json::json!({
++                    "name": output.name,
++                    "width": output.width,
++                    "height": output.height,
++                    "scale": output_scale(output),
++                    "powered": true,
++                    "frame_x": frame_x,
++                    "frame_y": frame_y,
++                })
++            })
++            .collect(),
++    )
++}
++
+ /// The frame plus the monitor list `get_screen_size` reports, both from one
+ /// read of the layout, in the shape the Hyprland and niri adapters publish.
+ pub(crate) fn screen_report() -> anyhow::Result<Option<(DesktopFrame, serde_json::Value)>> {
+@@ -388,22 +414,8 @@ pub(crate) fn screen_report() -> anyhow::Result<Option<(DesktopFrame, serde_json
+         return Ok(None);
+     };
+     let frame = frame_of(compositor, &outputs)?;
+-    let monitors = outputs
+-        .iter()
+-        .map(|output| {
+-            let (frame_x, frame_y) = frame.from_layout(output.x, output.y);
+-            serde_json::json!({
+-                "name": output.name,
+-                "width": output.width,
+-                "height": output.height,
+-                "scale": output_scale(output),
+-                "powered": true,
+-                "frame_x": frame_x,
+-                "frame_y": frame_y,
+-            })
+-        })
+-        .collect();
+-    Ok(Some((frame, serde_json::Value::Array(monitors))))
++    let monitors = monitor_report(&frame, &outputs);
++    Ok(Some((frame, monitors)))
+ }
+ 
+ const UNASKED: &str =
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs
-index 0e9a3ab..7d10f4c 100644
+index 0e9a3ab..f7dd907 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs
 @@ -1904,7 +1904,7 @@ impl DesktopInputSpace {
@@ -1758,7 +4186,72 @@ index 0e9a3ab..7d10f4c 100644
          );
          if let Some(distorted) = &self.kwin_distorted {
              distorted.admit(&snapshot.frame, (x, y), (layout_x, layout_y))?;
-@@ -3833,14 +3833,92 @@ fn libei_type_text(text: &str) -> anyhow::Result<()> {
+@@ -3301,6 +3301,56 @@ pub fn hotkey(window_id: u64, keys: &[String]) -> anyhow::Result<()> {
+     chord_into(Some(window_id), keys)
+ }
+ 
++/// Press and hold one key on the focused desktop surface (desktop-scope
++/// explicit hold primitive). Returns after EIS acknowledges the press frame.
++/// Pair with [`key_up_focused`]; the platform tool bounds the hold and
++/// releases on session end if the caller forgets.
++pub fn key_down_focused(key: &str) -> anyhow::Result<()> {
++    #[cfg(feature = "portal-input")]
++    {
++        if !is_wayland() {
++            anyhow::bail!(
++                "desktop key_down requires a Wayland/libei input session; use press_key with hold_ms elsewhere"
++            );
++        }
++        let keycode = key_to_evdev(key).ok_or_else(|| {
++            anyhow::anyhow!("no evdev keycode mapping for key '{key}' (libei path)")
++        })?;
++        libei::key_down(keycode).inspect(|()| note_route(KeyboardVia::Libei))
++    }
++    #[cfg(not(feature = "portal-input"))]
++    {
++        let _ = key;
++        anyhow::bail!("desktop key_down requires a build with portal-input/libei")
++    }
++}
++
++/// Release a key pressed with [`key_down_focused`].
++pub fn key_up_focused(key: &str) -> anyhow::Result<()> {
++    #[cfg(feature = "portal-input")]
++    {
++        if !is_wayland() {
++            anyhow::bail!(
++                "desktop key_up requires a Wayland/libei input session; use press_key with hold_ms elsewhere"
++            );
++        }
++        let keycode = key_to_evdev(key).ok_or_else(|| {
++            anyhow::anyhow!("no evdev keycode mapping for key '{key}' (libei path)")
++        })?;
++        libei::key_up(keycode).inspect(|()| note_route(KeyboardVia::Libei))
++    }
++    #[cfg(not(feature = "portal-input"))]
++    {
++        let _ = key;
++        anyhow::bail!("desktop key_up requires a build with portal-input/libei")
++    }
++}
++
++/// Evdev keycode for a key name, the same mapping desktop key holds use.
++pub fn key_evdev_code(key: &str) -> Option<u32> {
++    key_to_evdev(key)
++}
++
+ /// Send a chord while an outer exact-container focus guard is active.
+ pub fn hotkey_focused(keys: &[String]) -> anyhow::Result<()> {
+     chord_into(None, keys)
+@@ -3751,7 +3801,6 @@ fn libei_click_with(
+ #[cfg(feature = "portal-input")]
+ fn libei_click_point(x: i32, y: i32, count: u32, button: u8) -> anyhow::Result<()> {
+     let btn = cua_button_to_libei(button);
+-    libei::move_absolute(x as f64, y as f64)?;
+     for i in 0..count.max(1) {
+         if i > 0 {
+             crate::interaction::pause(std::time::Duration::from_millis(80));
+@@ -3833,14 +3882,92 @@ fn libei_type_text(text: &str) -> anyhow::Result<()> {
      if text.is_empty() {
          return Ok(());
      }
@@ -1853,7 +4346,7 @@ index 0e9a3ab..7d10f4c 100644
  }
  
  #[cfg(feature = "portal-input")]
-@@ -3864,7 +3942,8 @@ fn libei_hotkey(mods: &[String], key: &str) -> anyhow::Result<()> {
+@@ -3864,7 +3991,8 @@ fn libei_hotkey(mods: &[String], key: &str) -> anyhow::Result<()> {
      transitions.push(Press(keycode));
      transitions.push(Release(keycode));
      transitions.extend(modifier_codes.iter().rev().copied().map(Release));
@@ -1863,3 +4356,30 @@ index 0e9a3ab..7d10f4c 100644
  }
  
  /// Map cua key names to Linux evdev keycodes for the libei `press_key` path
+@@ -5513,8 +5641,14 @@ mod tests {
+         fn click_adapter_does_not_clamp_or_shift_second_monitor_point() {
+             let (result, events) = record(|| libei_click(6237, 1014, 1, 1));
+             result.unwrap();
+-            assert_eq!(events[0], motion(6237.0, 1014.0));
+-            assert_eq!(events[1], motion(6237.0, 1014.0));
++            assert_eq!(
++                events,
++                vec![
++                    motion(6237.0, 1014.0),
++                    Emitted::Button(272, true),
++                    Emitted::Button(272, false),
++                ]
++            );
+         }
+ 
+         #[test]
+@@ -5538,7 +5672,8 @@ mod tests {
+             let (result, events) = record(|| libei_click_point(0, 0, 1, 1));
+             result.unwrap();
+             assert_eq!(events[0], motion(0.0, 0.0));
+-            assert_eq!(events[1], motion(0.0, 0.0));
++            assert_eq!(events[1], Emitted::Button(272, true));
++            assert_eq!(events[2], Emitted::Button(272, false));
+         }
+ 
+         #[test]

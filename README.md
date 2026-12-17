@@ -11,7 +11,19 @@ This repository contains a single patch, helper scripts, and build/install tooli
 - **Mouse clicks were instantaneous too**, and a click could fail to register on SWF buttons that observe button state per frame. A 70 ms click hold plus batch pacing fixes click reliability and speed.
 - Also fixed: batch click latency, capped-capture coordinate mapping, desktop JPEG captures, `run_script` desktop capture + an in-script pixel bridge (`cua.captureDesktop`), CLI `move_cursor` real-pointer default, portal token app-id stability, child survival across daemon restarts, and a recording fallback that could write unbounded PNG trajectories.
 
-## Fixes in the patch (`cua-driver-fixes.patch`, 17 files)
+### Fresh-run usability fixes (2026-12-17 follow-up report)
+
+- **`captureDesktop()` no longer poisons desktop coordinates.** The in-script capture bridge suspends the session's capped-screenshot coordinate mapping instead of recording its own downscaled frame; a native desktop click at `(100,100)` after `cua.captureDesktop()` stays at `(100,100)`. Direct `get_desktop_state` calls keep their documented capped-image mapping.
+- **True simultaneous key holds.** New `key_down` / `key_up` desktop-scope tools (with `cua.keyDown`, `cua.keyUp`, `cua.releaseKeys`, and hold-aware `cua.pressKey`) let scripts hold `A` + `W` together or press `W` while `A` stays down. Holds bypass the serialized desktop lane, auto-release after `max_hold_ms` (default 30 s), release on session end, and scripts release keys they pressed on success, error, or timeout.
+- **`hold_ms` contract matches runtime.** `press_key`/`hotkey` accept and advertise `0..30000` ms consistently (previously schema 5000, runtime silently clamped 5000 while accepting 6500); budgets include the hold and out-of-range values are rejected explicitly. `press_key`/`hotkey`/`type_text` now reject out-of-range holds instead of silently clamping where avoidable.
+- **Native-region, low-overhead capture inside scripts.** `cua.captureRegion({region?, max_image_dimension?, pixel_format?})` crops uncapped desktop-action-frame pixels at native resolution (a requested ROI can optionally be resized; the whole desktop is never downscaled), returns raw pixels as a QuickJS `ArrayBuffer` (`rgb` default, `rgba`, or `gray`) with `origin_x/y`, `frame_width/height`, `source_width/height`, `scale_x/y`, `channels`, `stride`, and `monitors`. `cua.decodeCapture`, `cua.pixels.toDesktop`, `cua.pixels.colorMask`, `cua.pixels.connectedComponents`, and `cua.pixels.findBlobs` remove the base64/heuristic boilerplate.
+- **Coordinate geometry is explicit.** `get_desktop_state` and `captureDesktop` now report `monitors` (name, logical size, scale, `frame_x/frame_y`), per-axis `frame_scale_x/y`, and the original uncapped dimensions; the 1920×2160 workspace on this host is two stacked 1920×1080 monitors (`HDMI-A-2` at `(0,0)`, `eDP-1` at `(0,1080)`), not a scale bug.
+- **Fast CLI script workflow.** `cua-driver call run_script --script-file <path|-> [--timeout-ms N] [--max-calls N] [--session LABEL]` runs a whole JavaScript automation/watcher in one daemon roundtrip instead of spawning a CLI process per click.
+- **Rollover/hover and click reliability.** `Cmd::Click` sends pointer arrival and button press in separate EIS frames with a 20 ms pre-press dwell (matching drag), `move_cursor` honors `dwell_ms` on Wayland desktop scope, and `cua.hover()` / `cua.clickAt()` provide outside→inside transitions, dwell, cycles, and micro-drag fallback helpers.
+- **Honest degraded accessibility reads.** When no AT-SPI app registration exists (Ruffle/SWF and other custom-drawn apps), `get_window_state` no longer retries the same missing lookup four times or fabricates/publishes a fake `[0]` window token; the text header and structured `degraded_reason` explain that only screenshot/window metadata is available and point to `include_accessibility_tree:false`.
+- **Proof-video helper.** `scripts/transcode-proof.sh` replaces the ad-hoc FFmpeg pipeline: keyframe-exact parallel chunks, chunk-offset HUD timer, stacked labels, crop/scale, final-frame hold, CRF retries from raw for a byte cap, atomic output, cleanup, and verification. See `docs/proof-video-workflow.md`.
+
+## Fixes in the patch (`cua-driver-fixes.patch`)
 
 | Area | Changes |
 | --- | --- |
@@ -21,7 +33,8 @@ This repository contains a single patch, helper scripts, and build/install tooli
 | Captures / coordinates (`tools/get_desktop_state.rs`, `tools/move_cursor.rs`, `core/desktop_capture_scale.rs`, `cua-driver/src/cli.rs`) | `get_desktop_state` supports `screenshot_format: "png"\|"jpeg"` and `screenshot_quality: 1..95`; hybrid capped/native desktop coordinate mapping; `move_cursor` honors `coordinate_frame:"desktop"`; bare one-shot CLI `move_cursor` defaults to desktop scope (real pointer). |
 | Recording (`core/recording.rs`) | If `record_video: true` fails to start, abort instead of silently running unbounded per-turn PNG trajectory capture; start new video before finalizing an existing recording. |
 | Daemon / portal (`tools/launch_app.rs`, contract inputs/outputs) | Spawned apps get their own session via `setsid()`; optional fields/schema parity; `DesktopStateOutput` validates both PNG and JPEG responses. Use systemd unit `app-<id>.service` + matching desktop file for a stable KDE portal `app_id` and restore-token persistence; `KillMode=process` keeps launched children alive across restarts. |
-| Helper scripts (`scripts/`) | Direct `/dev/uinput` and `ydotool` held-key injectors (`uinput_key.py`, `ydotool_key.py`), Qt key probe (`qt_keyprobe.py`), build and staging scripts. |
+| Fresh-run usability fixes (`script_tool.rs`, `prelude.js`, `engine.rs`, `tools/key_down.rs`, `tools/key_up.rs`, `libei.rs`, `get_desktop_state.rs`, `logical_layout.rs`, `get_window_state.rs`, `atspi/mod.rs`, `cli.rs`, etc.) | Cap-record suppression for in-script captures; `captureRegion` binary bridge + pixel helpers; monitor/per-axis geometry metadata; `key_down`/`key_up` + prelude helpers and cleanup; consistent `hold_ms` 0–30000 validation/budgets; click frame separation + hover/clickAt helpers; honest AT-SPI degraded reads, no fake token, no 4× retry; CLI `--script-file` for `run_script`; regression tests. |
+| Helper scripts (`scripts/`) | Direct `/dev/uinput` and `ydotool` held-key injectors (`uinput_key.py`, `ydotool_key.py`), Qt key probe (`qt_keyprobe.py`), build and staging scripts, and `transcode-proof.sh` (parallel keyframe-sampled proof transcoder with timer/labels/size retries/verification). |
 
 ## Repository layout
 
@@ -34,8 +47,11 @@ scripts/stage_release.sh      # copy built binary into ~/.cua-driver/packages an
 scripts/uinput_key.py         # direct /dev/uinput virtual keyboard with explicit hold_ms
 scripts/ydotool_key.py        # ydotool wrapper with explicit hold_ms
 scripts/qt_keyprobe.py        # minimal PyQt6 key-event logger for verification
+scripts/transcode-proof.sh    # parallel keyframe-sampled proof transcoder with HUD timer/labels
 systemd/app-ai.cua.driver.service
-docs/fix-report.md            # detailed verification report
+docs/fix-report.md            # detailed verification report (initial fix round)
+docs/fix-report-fresh-run-2026-12-17.md  # verification report for fresh-run usability fixes
+docs/proof-video-workflow.md  # OBS stop hygiene, proof crop/timer/size workflow
 ```
 
 The local working checkout, build `target/`, private backups, raw research notes and upstream source clone are intentionally ignored via `.gitignore`.
@@ -147,8 +163,23 @@ cua-driver call get_desktop_state '{"max_image_dimension":960,"screenshot_format
 # Bare one-shot CLI move_cursor moves the real pointer (pass scope:"window" for overlay only)
 cua-driver call move_cursor '{"x":1500,"y":1000}'
 
-# In-script desktop capture + RGBA decode (no large PNG attached to the result)
+# In-script desktop capture + RGBA decode (no large PNG attached to the result; does not change desktop coordinate mapping)
 cua-driver call run_script '{"script":"const c=await cua.captureDesktop({max_image_dimension:480,region:{x:50,y:80,width:100,height:60}}); const px=cua.decodeBase64(c.pixels_b64); return {w:c.width,h:c.height,bytes:px.length};"}'
+
+# Native-resolution in-script region capture (desktop action-frame coordinates, raw ArrayBuffer RGB)
+cua-driver call run_script '{"script":"const s=await cua.captureRegion({region:{x:560,y:1292,width:800,height:628}}); const blobs=cua.pixels.findBlobs(s,{rMin:200,rMax:255,gMin:35,gMax:150,bMin:35,bMax:160,rMinusGMin:70,minArea:4}); return {w:s.width,h:s.height,blobs:blobs.map(b=>cua.pixels.toDesktop(s,b.cx,b.cy))};"}'
+
+# Simultaneous A+W hold inside one script (desktop-scope focused surface)
+cua-driver call run_script '{"script":"await cua.keyDown(\"a\"); await cua.keyDown(\"w\"); await cua.sleep(400); await cua.keyUp(\"w\"); await cua.keyUp(\"a\"); return \"ok\";"}'
+
+# Long / crisp hold accepted and held for the full duration
+cua-driver call hotkey '{"scope":"desktop","keys":["shift","6"],"hold_ms":6500}'
+
+# Run a JavaScript watcher/automation from a file in one daemon roundtrip
+cua-driver call run_script --script-file solve.js --timeout-ms 60000
+
+# Screenshot-only window read for custom-drawn apps (skips the AT-SPI walk)
+cua-driver call get_window_state '{"pid":2068307,"window_id":3758096388,"include_accessibility_tree":false,"screenshot_out_file":"/tmp/ruffle.png"}'
 ```
 
 - Use `run_steps`/`run_script` with desktop-scope actions for timed sequences; batched desktop clicks cost ~150 ms each on this laptop (vs ~0.8–2 s for a direct click with cursor glide), and tiny drags cost ~90 ms.
@@ -161,6 +192,29 @@ cua-driver call run_script '{"script":"const c=await cua.captureDesktop({max_ima
   ./scripts/uinput_key.py --hold a --hold-ms 1500
   ./scripts/ydotool_key.py --text one --hold-ms 100
   ```
+
+## Proof-video helper
+
+`scripts/transcode-proof.sh` turns long OBS recordings into compact proof MP4s:
+keyframe-probed, frame-exact parallel chunks; chunk-offset elapsed timer
+(`--timer`); stacked labels (`--label`); crop/scale; final-frame hold
+(`--hold-seconds`); CRF retries from `--max-bytes`/`--max-mb` against the raw
+source; atomic output; cleanup trap; `--dry-run`/`--keep-temp`; beside-output
+work directory; and ffprobe/full-decode/SHA-256 verification.
+
+```bash
+./scripts/transcode-proof.sh \
+  --speed 50 --chunks 8 --jobs 8 \
+  --crop 800:628:560:212 --size 1280x720 \
+  --timer --label "FRESH RUN: 50x" --hold-seconds 5 \
+  --crf 28 --max-bytes 20000000 \
+  "/home/user/Videos/2026-12-17 15-01-14.mp4" \
+  "/home/user/Videos/parampaa-win-proof/quiz-parampaa-fresh-win-50x-2026-12-17.mp4"
+```
+
+See [`docs/proof-video-workflow.md`](docs/proof-video-workflow.md) for OBS
+single-PID stop, CUA 1920×2160 workspace vs OBS 1920×1080 crop coordinates
+(`800:628:560:212`), timer math, layout, size targeting, and troubleshooting.
 
 ## Verification highlights
 

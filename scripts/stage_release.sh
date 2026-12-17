@@ -28,8 +28,10 @@ PY
 mkdir -p "$NEW"
 install -m 755 "$BUILT" "$NEW/cua-driver.new"
 mv -f "$NEW/cua-driver.new" "$NEW/cua-driver"
-cp -a "$CUR/cua-cursor-theme" "$NEW/"
-cp -a "$CUR/wayland-helper" "$NEW/"
+if [ "$CUR" != "$NEW" ]; then
+  cp -a "$CUR/cua-cursor-theme" "$NEW/"
+  cp -a "$CUR/wayland-helper" "$NEW/"
+fi
 ln -sfn "releases/$NEW_NAME" "$PKG/current.new"
 mv -Tf "$PKG/current.new" "$PKG/current"
 echo "staged $NEW and repointed $PKG/current"

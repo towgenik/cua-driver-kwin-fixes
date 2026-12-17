@@ -238,3 +238,13 @@ The patched `cua-driver check-update` / `cua-driver update --apply` paths now ta
   `~/.local/bin/cua-driver`, and restarts the active `app-ai.cua.driver.service` unit;
 - release assets are built with `scripts/make-release-asset.sh`
   (`cua-driver-rs-<version>-linux-x86_64-binary.tar.gz` + `SHA256SUMS`).
+
+---
+
+## Follow-up (2026-12-17 fresh-run report)
+
+The next usability report (`parampaa-cua-fresh-run-usability-report-2026-12-17.md`)
+was addressed separately; see [`fix-report-fresh-run-2026-12-17.md`](fix-report-fresh-run-2026-12-17.md)
+for the capture-cap suppression, simultaneous key holds, native region capture,
+geometry metadata, hover/rollback helpers, honest AT-SPI degradation, CLI
+`--script-file`, and the proof-video helper.
