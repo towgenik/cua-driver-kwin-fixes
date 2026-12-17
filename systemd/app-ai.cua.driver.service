@@ -1,0 +1,20 @@
+[Unit]
+Description=Cua Driver
+After=plasma-kwin_wayland.service
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/cua-driver-serve
+Restart=on-failure
+RestartSec=2
+# Only signal the daemon on stop/restart; apps it launched (e.g. Ruffle with
+# unsaved game progress) stay alive and are reparented to the user manager.
+KillMode=process
+TimeoutStopSec=5
+# The unit name app-ai.cua.driver.service + ~/.local/share/applications/ai.cua.driver.desktop
+# give KDE portal app_id "ai.cua.driver", so the one-time RemoteDesktop approval
+# ("Allow Cua Driver...") persists across unit restarts.
+
+[Install]
+WantedBy=plasma-core.target
+Alias=cua-driver.service

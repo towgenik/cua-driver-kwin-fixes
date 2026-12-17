@@ -1,0 +1,1597 @@
+diff --git a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs b/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
+index d211ed3..54ff158 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
+@@ -591,7 +591,7 @@ pub struct GetDesktopStateInput {
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     #[schemars(schema_with = "string_schema")]
+     pub session: Option<String>,
+-    /// Write the PNG here instead of returning base64.
++    /// Write the screenshot here instead of returning base64.
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     #[schemars(schema_with = "string_schema")]
+     pub screenshot_out_file: Option<String>,
+@@ -602,12 +602,42 @@ pub struct GetDesktopStateInput {
+     #[schemars(schema_with = "nonnegative_integer_schema")]
+     #[uniffi(default = None)]
+     pub max_image_dimension: Option<u32>,
++    /// Screenshot encoding: "png" (default) or "jpeg".
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    #[schemars(schema_with = "screenshot_format_schema")]
++    #[uniffi(default = None)]
++    pub screenshot_format: Option<String>,
++    /// JPEG quality 1-95 when screenshot_format is "jpeg" (default 85).
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    #[schemars(schema_with = "screenshot_quality_schema")]
++    #[uniffi(default = None)]
++    pub screenshot_quality: Option<u32>,
+ }
+ 
+ fn nonnegative_integer_schema(_: &mut SchemaGenerator) -> Schema {
+     json_schema!({ "type": "integer", "minimum": 0 })
+ }
+ 
++fn key_hold_ms_schema(_: &mut SchemaGenerator) -> Schema {
++    json_schema!({ "type": "integer", "minimum": 0, "maximum": 5000 })
++}
++
++fn text_hold_ms_schema(_: &mut SchemaGenerator) -> Schema {
++    json_schema!({ "type": "integer", "minimum": 0, "maximum": 500 })
++}
++
++fn screenshot_format_schema(_: &mut SchemaGenerator) -> Schema {
++    json_schema!({ "type": "string", "enum": ["png", "jpeg"] })
++}
++
++fn screenshot_quality_schema(_: &mut SchemaGenerator) -> Schema {
++    json_schema!({ "type": "integer", "minimum": 1, "maximum": 95 })
++}
++
++fn coordinate_frame_choice_schema(_: &mut SchemaGenerator) -> Schema {
++    json_schema!({ "type": "string", "enum": ["window", "desktop"] })
++}
++
+ impl ToolInput for GetDesktopStateInput {
+     const TOOL_NAME: &'static str = "get_desktop_state";
+ }
+@@ -663,6 +693,11 @@ pub struct MoveCursorInput {
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     #[schemars(schema_with = "string_schema")]
+     pub session: Option<String>,
++    /// Coordinate frame of x/y: `"window"` (default) or `"desktop"`.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    #[schemars(schema_with = "coordinate_frame_choice_schema")]
++    #[uniffi(default = None)]
++    pub coordinate_frame: Option<String>,
+ }
+ 
+ #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, uniffi::Record)]
+@@ -1016,6 +1051,17 @@ pub struct TypeTextInput {
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     #[schemars(schema_with = "string_schema")]
+     pub session: Option<String>,
++    /// Send every character as real key press/release events instead of
++    /// compositor input-method text commits, for apps/games that poll key state.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    #[uniffi(default = None)]
++    pub key_events: Option<bool>,
++    /// How long each typed key stays down before release, in milliseconds.
++    /// Supplying this forces `key_events` on Wayland.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    #[schemars(schema_with = "text_hold_ms_schema")]
++    #[uniffi(default = None)]
++    pub hold_ms: Option<u32>,
+ }
+ 
+ impl ToolInput for TypeTextInput {
+@@ -1086,6 +1132,12 @@ pub struct PressKeyInput {
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     #[schemars(schema_with = "string_list_schema")]
+     pub modifiers: Option<Vec<String>>,
++    /// How long to hold the key down before releasing it, in milliseconds.
++    /// Useful for apps or games that poll key state between frames.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    #[schemars(schema_with = "key_hold_ms_schema")]
++    #[uniffi(default = None)]
++    pub hold_ms: Option<u32>,
+ }
+ 
+ impl ToolInput for PressKeyInput {
+@@ -1115,6 +1167,12 @@ pub struct HotkeyInput {
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     #[schemars(schema_with = "string_schema")]
+     pub session: Option<String>,
++    /// How long to hold the non-modifier key down before releasing it, in
++    /// milliseconds. Useful for apps or games that poll key state between frames.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    #[schemars(schema_with = "key_hold_ms_schema")]
++    #[uniffi(default = None)]
++    pub hold_ms: Option<u32>,
+ }
+ 
+ impl ToolInput for HotkeyInput {
+diff --git a/libs/cua-driver/rust/crates/cua-driver-contract/src/outputs.rs b/libs/cua-driver/rust/crates/cua-driver-contract/src/outputs.rs
+index 84935a4..1b8560c 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-contract/src/outputs.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-contract/src/outputs.rs
+@@ -514,8 +514,8 @@ impl AgentOverlayCapture {
+ 
+ impl ToolOutput for DesktopStateOutput {
+     fn validate(&self) -> Result<(), String> {
+-        if self.screenshot_mime_type != "image/png" {
+-            return Err("screenshot_mime_type must be image/png".into());
++        if !matches!(self.screenshot_mime_type.as_str(), "image/png" | "image/jpeg") {
++            return Err("screenshot_mime_type must be image/png or image/jpeg".into());
+         }
+         match &self.agent_overlay_capture {
+             Some(report) => report.validate(),
+diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/desktop_capture_scale.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/desktop_capture_scale.rs
+index 3a019c3..6b33ad6 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-core/src/desktop_capture_scale.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-core/src/desktop_capture_scale.rs
+@@ -18,9 +18,22 @@ use serde_json::Value;
+ use std::collections::HashMap;
+ use std::sync::{Mutex, OnceLock};
+ 
+-/// Per-session `(x, y)` factors from capped-image pixels to uncapped pixels.
+-fn scales() -> &'static Mutex<HashMap<String, (f64, f64)>> {
+-    static SCALES: OnceLock<Mutex<HashMap<String, (f64, f64)>>> = OnceLock::new();
++/// One session's capped capture: factors from capped-image pixels to native
++/// action-frame pixels, plus both sets of dimensions so points can be mapped
++/// per coordinate pair.
++#[derive(Clone, Copy)]
++struct CapScale {
++    fx: f64,
++    fy: f64,
++    shot_w: f64,
++    shot_h: f64,
++    native_w: f64,
++    native_h: f64,
++}
++
++/// Per-session cap state, keyed by runtime session id.
++fn scales() -> &'static Mutex<HashMap<String, CapScale>> {
++    static SCALES: OnceLock<Mutex<HashMap<String, CapScale>>> = OnceLock::new();
+     SCALES.get_or_init(|| Mutex::new(HashMap::new()))
+ }
+ 
+@@ -36,21 +49,27 @@ pub fn record_desktop_state(args: &Value, structured: Option<&Value>) {
+     let Some(key) = session_key(args) else {
+         return;
+     };
+-    let factor = structured.and_then(|s| {
+-        let axis = |delivered: &str, original: &str| {
+-            let delivered = s.get(delivered)?.as_f64()?;
+-            let original = s.get(original)?.as_f64()?;
+-            (delivered > 0.0 && original > 0.0).then_some(original / delivered)
+-        };
+-        Some((
+-            axis("screenshot_width", "screenshot_original_width")?,
+-            axis("screenshot_height", "screenshot_original_height")?,
+-        ))
++    let cap = structured.and_then(|s| {
++        let shot_w = s.get("screenshot_width")?.as_f64()?;
++        let shot_h = s.get("screenshot_height")?.as_f64()?;
++        let native_w = s.get("screenshot_original_width")?.as_f64()?;
++        let native_h = s.get("screenshot_original_height")?.as_f64()?;
++        if shot_w <= 0.0 || shot_h <= 0.0 || native_w <= 0.0 || native_h <= 0.0 {
++            return None;
++        }
++        Some(CapScale {
++            fx: native_w / shot_w,
++            fy: native_h / shot_h,
++            shot_w,
++            shot_h,
++            native_w,
++            native_h,
++        })
+     });
+     let mut scales = scales().lock().unwrap();
+-    match factor {
+-        Some(factor) if factor != (1.0, 1.0) => {
+-            scales.insert(key.to_owned(), factor);
++    match cap {
++        Some(cap) if (cap.fx - 1.0).abs() > f64::EPSILON || (cap.fy - 1.0).abs() > f64::EPSILON => {
++            scales.insert(key.to_owned(), cap);
+         }
+         _ => {
+             scales.remove(key);
+@@ -63,8 +82,38 @@ pub fn forget_session(session: &str) {
+     scales().lock().unwrap().remove(session);
+ }
+ 
+-const X_KEYS: [&str; 3] = ["x", "from_x", "to_x"];
+-const Y_KEYS: [&str; 3] = ["y", "from_y", "to_y"];
++const POINT_PAIRS: [(&str, &str); 3] = [("x", "y"), ("from_x", "from_y"), ("to_x", "to_y")];
++
++/// Map one coordinate pair from the session's capped desktop image back to
++/// native action-frame pixels. Points inside the capped image keep documented
++/// capture-pixel semantics; points outside it but inside the native desktop
++/// are treated as native coordinates, so a capped capture no longer poisons
++/// later native-coordinate actions.
++fn map_pair(args: &mut Value, x_key: &str, y_key: &str, cap: CapScale) {
++    let (Some(x), Some(y)) = (
++        args.get(x_key).and_then(Value::as_f64),
++        args.get(y_key).and_then(Value::as_f64),
++    ) else {
++        // A lone axis (unusual) falls back to per-axis containment.
++        for (key, factor, shot) in [
++            (x_key, cap.fx, cap.shot_w),
++            (y_key, cap.fy, cap.shot_h),
++        ] {
++            if let Some(value) = args.get(key).and_then(Value::as_f64) {
++                if (0.0..=shot).contains(&value) {
++                    args[key] = serde_json::json!(value * factor);
++                }
++            }
++        }
++        return;
++    };
++    let in_cap = (0.0..=cap.shot_w).contains(&x) && (0.0..=cap.shot_h).contains(&y);
++    let in_native = (0.0..=cap.native_w).contains(&x) && (0.0..=cap.native_h).contains(&y);
++    if in_cap || !in_native {
++        args[x_key] = serde_json::json!(x * cap.fx);
++        args[y_key] = serde_json::json!(y * cap.fy);
++    }
++}
+ 
+ /// Scale a desktop-scope action's coordinates from the session's capped
+ /// desktop image back to the uncapped one. No-op without a recorded cap, for
+@@ -78,15 +127,11 @@ pub fn map_desktop_args(args: &mut Value) {
+     let Some(key) = session_key(args) else {
+         return;
+     };
+-    let Some((fx, fy)) = scales().lock().unwrap().get(key).copied() else {
++    let Some(cap) = scales().lock().unwrap().get(key).copied() else {
+         return;
+     };
+-    for (keys, factor) in [(X_KEYS, fx), (Y_KEYS, fy)] {
+-        for key in keys {
+-            if let Some(value) = args.get(key).and_then(Value::as_f64) {
+-                args[key] = serde_json::json!(value * factor);
+-            }
+-        }
++    for (x_key, y_key) in POINT_PAIRS {
++        map_pair(args, x_key, y_key, cap);
+     }
+ }
+ 
+@@ -130,6 +175,39 @@ mod tests {
+         assert_eq!(other["x"], 100);
+     }
+ 
++    #[test]
++    fn native_points_outside_a_capped_image_are_left_native() {
++        let session = json!({"_session_id": "cap-test-native"});
++        record_desktop_state(
++            &session,
++            Some(&json!({
++                "screenshot_width": 853, "screenshot_height": 960,
++                "screenshot_original_width": 1920, "screenshot_original_height": 2160
++            })),
++        );
++        // Inside the capped image: capture pixels are scaled as documented.
++        let mut inside =
++            json!({"_session_id": "cap-test-native", "scope": "desktop", "x": 100, "y": 100});
++        map_desktop_args(&mut inside);
++        assert!((inside["x"].as_f64().unwrap() - 100.0 * 1920.0 / 853.0).abs() < 0.01);
++        assert!((inside["y"].as_f64().unwrap() - 100.0 * 2160.0 / 960.0).abs() < 0.01);
++        // Outside the capped image (y > 960) but inside native 1920x2160:
++        // left as native coordinates instead of being multiplied out of bounds.
++        let mut native =
++            json!({"_session_id": "cap-test-native", "scope": "desktop", "x": 1020, "y": 1482});
++        map_desktop_args(&mut native);
++        assert_eq!(
++            (native["x"].as_f64(), native["y"].as_f64()),
++            (Some(1020.0), Some(1482.0))
++        );
++        // A narrow-blur pair with one endpoint in each space maps per endpoint.
++        let mut drag = json!({"_session_id": "cap-test-native", "scope": "desktop",
++            "from_x": 100, "from_y": 100, "to_x": 1020, "to_y": 1482});
++        map_desktop_args(&mut drag);
++        assert!((drag["from_x"].as_f64().unwrap() - 100.0 * 1920.0 / 853.0).abs() < 0.01);
++        assert_eq!(drag["to_y"].as_f64(), Some(1482.0));
++    }
++
+     #[test]
+     fn a_full_size_capture_clears_the_cap() {
+         let session = json!({"_session_id": "cap-test-c"});
+diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/recording.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/recording.rs
+index cc67aed..c9172ee 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-core/src/recording.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-core/src/recording.rs
+@@ -889,30 +889,35 @@ impl RecordingSession {
+         // Create the new directory while the live recording still runs, so a
+         // failure leaves it untouched.
+         std::fs::create_dir_all(&dir)?;
+-        // Finalize the recording this start replaces; its error stays in
+-        // `last_error` and does not fail the new start.
+-        let _ = inner.finalize();
+-
+         // Single monotonic anchor shared by video, cursor sampler, and
+         // per-turn `t_ms_from_session_start` math in `finish_turn()` — so all
+         // three timelines line up at the millisecond.
+         let monotonic_start = Instant::now();
+ 
+         let mut video = None;
+-        let mut video_error: Option<String> = None;
++        let video_error: Option<String> = None;
+         if record_video {
+             let path = dir.join("recording.mp4");
+             match video::start_video(&path) {
+                 Ok(rec) => video = Some(rec),
+                 Err(e) => {
+-                    video_error = Some(e.to_string());
+-                    tracing::warn!(target: "recording",
+-                        "Video capture failed to start; per-turn recording will \
+-                         continue without video: {e}");
++                    // Do not fall through to per-turn trajectory-only recording:
++                    // callers who asked for video used to get a success response
++                    // plus gigabytes of full-desktop PNGs per click with no cap.
++                    // Bail before finalizing any existing recording so a failed
++                    // restart leaves the live recording running.
++                    anyhow::bail!(
++                        "video capture failed to start, so the recording was not started \
++                         (no per-turn trajectory was written): {e}"
++                    );
+                 }
+             }
+         }
+ 
++        // Finalize the recording this start replaces; its error stays in
++        // `last_error` and does not fail the new start.
++        let _ = inner.finalize();
++
+         // Cursor sampler always runs alongside video. Cheap (30 Hz
+         // GetCursorPos / CGEventGetLocation poll) and the renderer
+         // wants the data for smooth pan-between-clicks. When video is
+diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool.rs
+index 939a506..6d0e04b 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool.rs
+@@ -72,6 +72,7 @@ const READ_TOOLS: &[&str] = &[
+     "launch_app",
+     "list_apps",
+     "list_windows",
++    "get_desktop_state",
+     "get_window_state",
+     "verify_state",
+     "zoom",
+@@ -183,7 +184,10 @@ impl Tool for RunScriptTool {
+                 window pixels.\n\
+                 - `cua.call(tool, args)` for any other allowed tool: click, double_click, \
+                 right_click, set_value, type_text, press_key, hotkey, scroll, drag, \
+-                launch_app, list_apps, list_windows, get_window_state, verify_state, zoom.\n\
++                launch_app, list_apps, list_windows, get_desktop_state, get_window_state, \
++                verify_state, zoom, capture_desktop. `cua.captureDesktop({max_image_dimension?, \
++                region?})` returns a compact RGBA pixel grid (pixels_b64, decode with \
++                cua.decodeBase64) for in-script pixel watchers without attaching a PNG.\n\
+                 A failed driver call throws a CuaError (catch it to recover). Every call goes \
+                 through the same session, permission and approval checks as a direct call.\n\n\
+                 Limits: `timeout_ms` wall time (default 30000, max 120000), `max_calls` driver \
+@@ -459,7 +463,22 @@ impl<'a> Api<'a> {
+             "get_app" => self.get_app(args).await,
+             "find" => self.find(args).await,
+             "wait_for" => self.wait_for(args).await,
++            "capture_desktop" => self.capture_desktop(args).await,
+             tool if BATCHABLE_TOOLS.contains(&tool) => self.act(tool, args).await,
++            // A script has no filesystem: let it capture the desktop for its
++            // own metadata / final image, but never write a file from inside
++            // the sandbox. (The image content is attached to the run_script
++            // result by Api::invoke, up to the last two images.)
++            "get_desktop_state" if args.contains_key("screenshot_out_file") => Err(HostError::new(
++                "get_desktop_state inside run_script cannot use screenshot_out_file; \
++                 omit it to return the image with the run_script result",
++                "invalid_args",
++            )),
++            "get_window_state" if args.contains_key("screenshot_out_file") => Err(HostError::new(
++                "get_window_state inside run_script cannot use screenshot_out_file; \
++                 omit it to return the image with the run_script result",
++                "invalid_args",
++            )),
+             tool if READ_TOOLS.contains(&tool) => self.invoke(tool, args).await,
+             other => Err(HostError::new(
+                 format!(
+@@ -537,6 +556,158 @@ impl<'a> Api<'a> {
+         Ok(value)
+     }
+ 
++    /// Capture the primary desktop for in-script pixel inspection: call the
++    /// normal get_desktop_state tool for a downscaled PNG, decode it, optionally
++    /// crop a region (in captured-image pixels), and return RGBA pixels as
++    /// base64 plus the mapping metadata. The PNG is not attached to the final
++    /// run_script result, so watcher loops stay small.
++    async fn capture_desktop(
++        &mut self,
++        mut args: Map<String, Value>,
++    ) -> Result<Value, HostError> {
++        for key in args.keys() {
++            if !matches!(key.as_str(), "max_image_dimension" | "region") {
++                return Err(HostError::new(
++                    format!("capture_desktop does not accept `{key}`"),
++                    "invalid_args",
++                ));
++            }
++        }
++        let region = args.remove("region");
++        let region_fields = match region {
++            None | Some(Value::Null) => None,
++            Some(Value::Object(map)) => {
++                let mut vals = [None; 4];
++                for (slot, key) in vals.iter_mut().zip(["x", "y", "width", "height"]) {
++                    if let Some(value) = map.get(key) {
++                        match value.as_u64() {
++                            Some(n) => *slot = Some(n),
++                            None => {
++                                return Err(HostError::new(
++                                    format!("capture_desktop.region.{key} must be a nonnegative integer"),
++                                    "invalid_args",
++                                ))
++                            }
++                        }
++                    }
++                }
++                if map.keys().any(|k| !matches!(k.as_str(), "x" | "y" | "width" | "height")) {
++                    return Err(HostError::new(
++                        "capture_desktop.region accepts only x, y, width, height",
++                        "invalid_args",
++                    ));
++                }
++                Some(vals)
++            }
++            Some(_) => {
++                return Err(HostError::new(
++                    "capture_desktop.region must be an object {x,y,width,height}",
++                    "invalid_args",
++                ))
++            }
++        };
++        // Keep the base64 RGBA payload comfortably inside the 32 MiB script heap.
++        let max_dim = args
++            .get("max_image_dimension")
++            .and_then(Value::as_u64)
++            .unwrap_or(512)
++            .clamp(64, 768) as u32;
++        let mut tool_args = Map::new();
++        tool_args.insert("max_image_dimension".into(), json!(max_dim));
++        if let Some(session) = &self.session {
++            tool_args.insert("session".into(), json!(session));
++        }
++        let result = self
++            .registry
++            .invoke("get_desktop_state", Value::Object(tool_args))
++            .await;
++        if result.is_error == Some(true) {
++            let code = result
++                .structured_content
++                .as_ref()
++                .and_then(|v| v.get("code"))
++                .and_then(Value::as_str)
++                .unwrap_or("tool_error");
++            let message = result
++                .content
++                .iter()
++                .find_map(|c| match c {
++                    Content::Text { text, .. } => Some(text.clone()),
++                    _ => None,
++                })
++                .unwrap_or_else(|| "get_desktop_state failed".into());
++            return Err(HostError::new(clip(&message, 500), code));
++        }
++        let structured = result
++            .structured_content
++            .clone()
++            .unwrap_or_else(|| json!({}));
++        let image_b64 = result
++            .content
++            .iter()
++            .find_map(|c| match c {
++                Content::Image { data, .. } => Some(data.clone()),
++                _ => None,
++            })
++            .ok_or_else(|| HostError::new("get_desktop_state returned no image", "tool_error"))?;
++        use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
++        let bytes = B64
++            .decode(image_b64.as_bytes())
++            .map_err(|e| HostError::new(format!("capture image decode: {e}"), "tool_error"))?;
++        let decoded = image::load_from_memory(&bytes)
++            .map_err(|e| HostError::new(format!("capture image decode: {e}"), "tool_error"))?;
++        let (captured_w, captured_h) = (decoded.width(), decoded.height());
++        let (origin_x, origin_y, width, height) = if let Some(fields) = region_fields {
++            let [rx, ry, rw, rh] = fields;
++            let x = rx.unwrap_or(0);
++            let y = ry.unwrap_or(0);
++            if x >= u64::from(captured_w) || y >= u64::from(captured_h) {
++                return Err(HostError::new(
++                    format!(
++                        "capture_desktop.region origin ({x},{y}) is outside the captured image {captured_w}x{captured_h}"
++                    ),
++                    "invalid_args",
++                ));
++            }
++            let w = rw.unwrap_or(u64::from(captured_w) - x);
++            let h = rh.unwrap_or(u64::from(captured_h) - y);
++            if w == 0 || h == 0 || x + w > u64::from(captured_w) || y + h > u64::from(captured_h) {
++                return Err(HostError::new(
++                    format!(
++                        "capture_desktop.region ({x},{y} {w}x{h}) must be non-empty and inside the captured image {captured_w}x{captured_h}"
++                    ),
++                    "invalid_args",
++                ));
++            }
++            (x as u32, y as u32, w as u32, h as u32)
++        } else {
++            (0, 0, captured_w, captured_h)
++        };
++        let cropped =
++            if origin_x == 0 && origin_y == 0 && width == captured_w && height == captured_h {
++                decoded
++            } else {
++                decoded.crop_imm(origin_x, origin_y, width, height)
++            };
++        let rgba = cropped.to_rgba8();
++        let pixels_b64 = B64.encode(rgba.as_raw());
++        Ok(json!({
++            "width": width,
++            "height": height,
++            "origin_x": origin_x,
++            "origin_y": origin_y,
++            "screenshot_width": structured["screenshot_width"],
++            "screenshot_height": structured["screenshot_height"],
++            "screen_width": structured["screen_width"],
++            "screen_height": structured["screen_height"],
++            "scale_factor": structured["scale_factor"],
++            "frame_scale": structured["frame_scale"],
++            "capture_id": structured["capture_id"],
++            "format": "rgba",
++            "pixels_b64": pixels_b64,
++        }))
++    }
++
+     async fn get_app(&mut self, args: Map<String, Value>) -> Result<Value, HostError> {
+         let spec = WindowSpec {
+             pid: args.get("pid").and_then(Value::as_i64),
+@@ -736,6 +907,15 @@ fn summarize(value: &Value) -> String {
+         Value::Object(object) if object.contains_key("window_id") && object.contains_key("pid") => {
+             format!("window {} of pid {}", object["window_id"], object["pid"])
+         }
++        Value::Object(object) if object.contains_key("pixels_b64") => {
++            format!(
++                "capture {}x{} at ({}, {})",
++                object.get("width").and_then(Value::as_u64).unwrap_or(0),
++                object.get("height").and_then(Value::as_u64).unwrap_or(0),
++                object.get("origin_x").and_then(Value::as_u64).unwrap_or(0),
++                object.get("origin_y").and_then(Value::as_u64).unwrap_or(0),
++            )
++        }
+         Value::Null => String::new(),
+         other => clip(&other.to_string(), 120),
+     }
+diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/prelude.js b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/prelude.js
+index 3a4426a..8342d8d 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/prelude.js
++++ b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/prelude.js
+@@ -167,6 +167,29 @@
+ 
+   const appFrom = (info, pinned) => new App({ ...info, pinned });
+ 
++  const B64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
++  const B64_LOOKUP = new Int16Array(128).fill(-1);
++  for (let i = 0; i < B64_ALPHABET.length; i++) B64_LOOKUP[B64_ALPHABET.charCodeAt(i)] = i;
++  const decodeBase64 = (text) => {
++    const clean = String(text || "").replace(/=+$/, "");
++    const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
++    let outPos = 0;
++    let buffer = 0;
++    let bits = 0;
++    for (let i = 0; i < clean.length; i++) {
++      const code = clean.charCodeAt(i);
++      const value = code < 128 ? B64_LOOKUP[code] : -1;
++      if (value < 0) continue;
++      buffer = (buffer << 6) | value;
++      bits += 6;
++      if (bits >= 8) {
++        bits -= 8;
++        out[outPos++] = (buffer >> bits) & 0xff;
++      }
++    }
++    return out.subarray(0, outPos);
++  };
++
+   const cua = {
+     computer: { target: JSON.parse(host("platform", "{}", 0)).result },
+     async getApp(which) {
+@@ -204,6 +227,14 @@
+     async call(tool, args = {}) {
+       return call(String(tool), args);
+     },
++    /** Downscaled desktop pixels (RGBA) for in-script watchers. */
++    async captureDesktop(options = {}) {
++      return call("capture_desktop", options || {});
++    },
++    /** Decode a base64 string (e.g. captureDesktop's pixels_b64) to Uint8Array. */
++    decodeBase64(text) {
++      return decodeBase64(text);
++    },
+   };
+   Object.freeze(cua.computer);
+   Object.freeze(cua);
+diff --git a/libs/cua-driver/rust/crates/cua-driver-sdk/src/lib.rs b/libs/cua-driver/rust/crates/cua-driver-sdk/src/lib.rs
+index 7c3b157..c4ac3ad 100644
+--- a/libs/cua-driver/rust/crates/cua-driver-sdk/src/lib.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-sdk/src/lib.rs
+@@ -2200,6 +2200,8 @@ mod tests {
+                     session: Some("dpi-embedded-abi".into()),
+                     screenshot_out_file: Some(output.to_string_lossy().into_owned()),
+                     max_image_dimension: None,
++                    screenshot_format: None,
++                    screenshot_quality: None,
+                 })
+                 .await
+                 .unwrap();
+@@ -3132,6 +3134,8 @@ mod tests {
+                 session: Some("run-1".into()),
+                 screenshot_out_file: None,
+                 max_image_dimension: None,
++                screenshot_format: None,
++                screenshot_quality: None,
+             })
+             .await
+             .unwrap();
+diff --git a/libs/cua-driver/rust/crates/cua-driver/src/cli.rs b/libs/cua-driver/rust/crates/cua-driver/src/cli.rs
+index b3dd385..a988148 100644
+--- a/libs/cua-driver/rust/crates/cua-driver/src/cli.rs
++++ b/libs/cua-driver/rust/crates/cua-driver/src/cli.rs
+@@ -2939,6 +2939,28 @@ pub fn run_call(
+             .clone()
+             .unwrap_or(serde_json::Value::Object(serde_json::Map::new()));
+         cua_driver_core::tool_args::sanitize_reserved_args(&mut args_for_daemon);
++        // A one-shot CLI `move_cursor` with a bare screen point is almost
++        // always meant to move the real pointer (watcher scripts, hovers).
++        // The MCP tool defaults to the overlay-only window scope; keep that
++        // for explicit `scope:"window"` but make bare CLI calls drive the
++        // desktop pointer.
++        if tool == "move_cursor" {
++            if let Some(obj) = args_for_daemon.as_object_mut() {
++                let has_point = obj.get("x").and_then(|v| v.as_f64()).is_some()
++                    && obj.get("y").and_then(|v| v.as_f64()).is_some();
++                if has_point
++                    && !obj.contains_key("scope")
++                    && !obj.contains_key("target")
++                    && !obj.contains_key("pid")
++                    && !obj.contains_key("window_id")
++                {
++                    obj.insert(
++                        "scope".into(),
++                        serde_json::Value::String("desktop".into()),
++                    );
++                }
++            }
++        }
+         let named_session = args_for_daemon
+             .get("session")
+             .and_then(serde_json::Value::as_str)
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs
+index 8b97836..b40b8e1 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs
+@@ -1071,13 +1071,20 @@ impl Tool for ClickTool {
+             // sees the cursor "click somewhere else."
+             // The overlay draws in layout coordinates, like the input below.
+             let (overlay_x, overlay_y) = space.to_layout(sx, sy);
++            // Inside run_steps / run_script there is no viewer to wait for:
++            // skip the cosmetic glide-arrival wait that otherwise costs the
++            // full cursor animation duration per click (parity with macOS
++            // batch pacing).
++            let in_batch = cua_driver_core::step_pacing::current()
++                == cua_driver_core::step_pacing::StepPacing::Batched;
+             let arrival = prepare_desktop_click_cursor(
+-                desktop_click_awaits_cursor_arrival(
+-                    crate::wayland::is_wayland()
+-                        && crate::overlay::wayland_overlay_backend()
+-                            == crate::overlay::WaylandOverlayBackend::LayerShell,
+-                    crate::overlay::draws_cursor(&cursor_id),
+-                ),
++                !in_batch
++                    && desktop_click_awaits_cursor_arrival(
++                        crate::wayland::is_wayland()
++                            && crate::overlay::wayland_overlay_backend()
++                                == crate::overlay::WaylandOverlayBackend::LayerShell,
++                        crate::overlay::draws_cursor(&cursor_id),
++                    ),
+                 async {
+                     self.state.cursor_registry.set_enabled(&cursor_id, true);
+                     self.state.cursor_registry.update_position(
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/get_desktop_state.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/get_desktop_state.rs
+index b660607..e1c26cb 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/tools/get_desktop_state.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/get_desktop_state.rs
+@@ -35,8 +35,10 @@ impl Tool for GetDesktopStateTool {
+                 {kind:\"desktop\",display_id:\"primary\"}. No AT-SPI walk.".into(),
+             input_schema: json!({"type":"object","properties":{
+                 "session": cua_driver_core::tool_schema::session_schema(),
+-                "screenshot_out_file":{"type":"string","description":"Write PNG here instead of base64."},
+-                "max_image_dimension": cua_driver_core::tool_schema::desktop_max_image_dimension_schema()
++                "screenshot_out_file":{"type":"string","description":"Write the screenshot here instead of returning base64."},
++                "max_image_dimension": cua_driver_core::tool_schema::desktop_max_image_dimension_schema(),
++                "screenshot_format":{"type":"string","enum":["png","jpeg"],"description":"Screenshot encoding. Default png. Use jpeg for much smaller desktop frames when scanning or watching."},
++                "screenshot_quality":{"type":"integer","minimum":1,"maximum":95,"description":"JPEG quality 1-95 when screenshot_format is jpeg. Default 85."}
+             },"additionalProperties":false}),
+             read_only: true, destructive: false, idempotent: false, open_world: false,
+         })
+@@ -50,6 +52,23 @@ impl Tool for GetDesktopStateTool {
+         };
+         let out_file = input.screenshot_out_file;
+         let max_image_dimension = input.max_image_dimension;
++        let encoding = match cua_driver_core::image_utils::ScreenshotEncoding::from_args(
++            "screenshot_format",
++            capture_args.get("screenshot_format"),
++            "screenshot_quality",
++            capture_args.get("screenshot_quality"),
++        ) {
++            Ok(encoding) => encoding,
++            Err(detail) => {
++                return ToolResult::error(format!("get_desktop_state: {detail}")).with_structured(
++                    json!({
++                        "code": "invalid_arguments",
++                        "tool": "get_desktop_state",
++                        "detail": detail,
++                    }),
++                )
++            }
++        };
+         let capture_service = self.state.capture_service.clone();
+ 
+         let result = tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
+@@ -140,9 +159,17 @@ impl Tool for GetDesktopStateTool {
+                 }
+                 _ => (png, shot_w, shot_h),
+             };
+-            // Optional: write PNG to disk instead of returning base64.
++            // Encode the delivered image (JPEG optional) while keeping the
++            // lossless PNG for the capture registry binding.
++            let output_bytes = match encoding {
++                cua_driver_core::image_utils::ScreenshotEncoding::Png => png.clone(),
++                cua_driver_core::image_utils::ScreenshotEncoding::Jpeg { quality } => {
++                    cua_driver_core::image_utils::png_bytes_to_jpeg(&png, quality)?
++                }
++            };
++            // Optional: write the screenshot to disk instead of returning base64.
+             let written = if let Some(path) = out_file.as_deref() {
+-                std::fs::write(path, &png)?;
++                std::fs::write(path, &output_bytes)?;
+                 Some(path.to_string())
+             } else {
+                 None
+@@ -151,7 +178,7 @@ impl Tool for GetDesktopStateTool {
+             let b64 = if written.is_some() {
+                 None
+             } else {
+-                Some(B64.encode(&png))
++                Some(B64.encode(&output_bytes))
+             };
+             // Which pid owns which window is what the agent needs before its
+             // first click; without it the first action guesses `pid: 1`.
+@@ -241,7 +268,7 @@ impl Tool for GetDesktopStateTool {
+                     "screen_height": screen_h,
+                     "scale_factor": scale_factor,
+                     "frame_scale": frame_scale,
+-                    "screenshot_mime_type": "image/png",
++                    "screenshot_mime_type": encoding.mime_type(),
+                     "windows": windows.iter().map(window_record_json).collect::<Vec<_>>(),
+                     "capture_id": capture_id,
+                     "agent_overlay_capture": overlay_capture,
+@@ -252,13 +279,23 @@ impl Tool for GetDesktopStateTool {
+                     structured["screenshot_original_height"] = json!(screen_h);
+                 }
+                 if let Some(b64) = b64_opt {
+-                    content.push(cua_driver_core::protocol::Content::image_png(b64));
++                    content.push(match encoding {
++                        cua_driver_core::image_utils::ScreenshotEncoding::Png => {
++                            cua_driver_core::protocol::Content::image_png(b64)
++                        }
++                        cua_driver_core::image_utils::ScreenshotEncoding::Jpeg { .. } => {
++                            cua_driver_core::protocol::Content::image_jpeg(b64)
++                        }
++                    });
+                 }
+                 let window_lines = desktop_window_lines(&windows, frame_scale);
+                 let mut frame_note = if (frame_scale - 1.0).abs() > 0.001 {
+                     format!(
+                         "; x/y for scope:\"desktop\" actions are pixels of THIS screenshot \
+-                         (mapped ×{frame_scale:.2} back to the screen automatically)"
++                         (points inside this capped image are mapped ×{frame_scale:.2} back to \
++                         the screen automatically; points outside it but inside the native \
++                         desktop are accepted as native; call get_desktop_state with \
++                         max_image_dimension:0 to switch the whole session back to native)"
+                     )
+                 } else {
+                     String::new()
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/hotkey.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/hotkey.rs
+index 2719889..8d5492d 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/tools/hotkey.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/hotkey.rs
+@@ -50,6 +50,7 @@ impl Tool for HotkeyTool {
+                     "window_id":{"type":"integer","description":"Window id from list_windows. Required with x/y or element_index; optional with element_token (the token carries it)."},
+                     "keys":{"type":"array","items":{"type":"string"},"minItems":2,
+                         "description":"Modifier(s) + one non-modifier key, e.g. [\"ctrl\",\"c\"]."},
++                    "hold_ms":{"type":"integer","minimum":0,"maximum":5000,"description":"How long to hold the non-modifier key down before releasing it, in milliseconds (default 100 on Wayland/libei). Useful for apps or games that poll key state between frames."},
+                     "element_token": cua_driver_core::tool_schema::element_token_schema(),
+                     "x":{"type":"number","description":"Screenshot-pixel X — the element px action form: pixel-click there to focus, then send the combo (so e.g. Ctrl+V pastes into that field). Pass with y. Use for Chromium/Electron surfaces the background combo can't reach."},
+                     "y":{"type":"number","description":"Screenshot-pixel Y (see x)."},
+@@ -82,6 +83,7 @@ impl Tool for HotkeyTool {
+                 return ToolResult::error("keys must include at least one non-modifier key.");
+             };
+             let display = keys.join("+");
++            let hold_ms = input.hold_ms.map(u64::from);
+             position_named_session_keyboard_cursor(&self.state, &args, 0, 0, None, None, false)
+                 .await;
+             let wayland = crate::wayland::is_wayland();
+@@ -89,7 +91,9 @@ impl Tool for HotkeyTool {
+             let result =
+                 spawn_blocking_bounded("desktop hotkey", foreground_budget(1), move || {
+                     if wayland {
+-                        crate::wayland::hotkey_focused(&keys)
++                        crate::wayland::with_key_hold_ms(hold_ms, || {
++                            crate::wayland::hotkey_focused(&keys)
++                        })
+                     } else {
+                         let refs: Vec<&str> = modifiers.iter().map(String::as_str).collect();
+                         crate::input::send_key_xtest(&key, &refs)
+@@ -263,6 +267,7 @@ impl Tool for HotkeyTool {
+ 
+         let px = args.get("x").and_then(|value| value.as_f64());
+         let py = args.get("y").and_then(|value| value.as_f64());
++        let hold_ms = args.opt_u64("hold_ms");
+         if px.is_some() != py.is_some() {
+             return invalid_pointer_arguments(
+                 "hotkey",
+@@ -435,7 +440,11 @@ impl Tool for HotkeyTool {
+                         pid,
+                         xid,
+                         crate::interaction::session_policy().key,
+-                        || crate::wayland::hotkey_focused(&combo),
++                        || {
++                            crate::wayland::with_key_hold_ms(hold_ms, || {
++                                crate::wayland::hotkey_focused(&combo)
++                            })
++                        },
+                     )
+                     .map(|()| KeyRoute::Synthetic);
+                 }
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/launch_app.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/launch_app.rs
+index 7658272..3a3ce9e 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/tools/launch_app.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/launch_app.rs
+@@ -45,6 +45,19 @@ fn spawn_launch_command(cmd: &str, additional_arguments: &[String]) -> std::io::
+     {
+         launch.arg("--force-renderer-accessibility");
+     }
++    // Put the app in its own session so a terminal hangup or a signal to the
++    // daemon's process group does not take it down with the driver. It stays a
++    // direct child, so pid/descendant matching and reaping keep working.
++    // Cgroup-scoped kills are addressed by the service unit's KillMode=process.
++    unsafe {
++        use std::os::unix::process::CommandExt;
++        launch.pre_exec(|| {
++            if libc::setsid() < 0 {
++                return Err(std::io::Error::last_os_error());
++            }
++            Ok(())
++        });
++    }
+     let child = launch.spawn()?;
+     let pid = child.id();
+     reap_in_background(child);
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs
+index 88e9991..b8e4699 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs
+@@ -37,6 +37,12 @@ enum CursorControlScope {
+ fn cursor_control_scope(args: &Value) -> CursorControlScope {
+     match args.get("scope").and_then(Value::as_str) {
+         Some("desktop") => CursorControlScope::Desktop,
++        // action_target normalization rewrites scope:"desktop" + pid/window_id
++        // into coordinate_frame:"desktop"; honor that here too instead of
++        // silently treating desktop pixels as window-local overlay pixels.
++        _ if args.get("coordinate_frame").and_then(Value::as_str) == Some("desktop") => {
++            CursorControlScope::Desktop
++        }
+         _ => CursorControlScope::Agent,
+     }
+ }
+@@ -53,6 +59,7 @@ impl Tool for MoveCursorTool {
+                 "session": cua_driver_core::tool_schema::session_schema(),
+                 "cursor_id":{"type":"string","description":"Cursor instance to move. Default: 'default'."},
+                 "scope":{"type":"string","enum":["window","desktop"],"default":"window","description":"\"window\" (default) moves only the agent cursor overlay; \"desktop\" moves the real OS pointer."},
++                "coordinate_frame": super::impl_::coordinate_frame_schema(),
+                 "dwell_ms":{"type":"integer","minimum":50,"maximum":5000,"description":"X11 only (window target, or scope=desktop): how long to wait for the app to react (tooltips need about 500-700 ms) before the call reads the result. Default 900. The call returns as soon as a tooltip has appeared and painted."}
+             },"additionalProperties":false}),
+             read_only: false, destructive: false, idempotent: true, open_world: false,
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/press_key.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/press_key.rs
+index a512c50..3a3df0d 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/tools/press_key.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/press_key.rs
+@@ -68,6 +68,7 @@ impl Tool for PressKeyTool {
+                     "window_id":{"type":"integer","description":"Window id from list_windows. Required with x/y or element_index; optional with element_token (the token carries it)."},
+                     "key":{"type":"string","description":"Key name: enter/return, tab, escape, space, backspace, delete, insert, home, end, pageup, pagedown, up, down, left, right, f1-f12, or any single ASCII character."},
+                     "modifiers":{"type":"array","items":{"type":"string"},"description":"Modifier keys held while the key is pressed: ctrl, shift, alt, super."},
++                    "hold_ms":{"type":"integer","minimum":0,"maximum":5000,"description":"How long to hold the key down before releasing it, in milliseconds (default 100 on Wayland/libei). Useful for apps or games that poll key state between frames."},
+                     "element_token": cua_driver_core::tool_schema::element_token_schema(),
+                     "x":{"type":"number","description":"Pixel X — the element px action form: pixel-click there to focus, then send the key. Use when the key must go to a Chromium/Electron surface the AX path can't focus. Pass with y, no element_token. Window-local pixels by default (same convention as click); for get_desktop_state pixels pass scope:\"desktop\" (or coordinate_frame:\"desktop\")."},
+                     "y":{"type":"number","description":"Pixel Y (see x)."},
+@@ -93,6 +94,7 @@ impl Tool for PressKeyTool {
+             let key = input.key;
+             let display = key.clone();
+             let modifiers = input.modifiers.unwrap_or_default();
++            let hold_ms = input.hold_ms.map(u64::from);
+             position_named_session_keyboard_cursor(&self.state, &args, 0, 0, None, None, false)
+                 .await;
+             let wayland = crate::wayland::is_wayland();
+@@ -100,11 +102,15 @@ impl Tool for PressKeyTool {
+             let result =
+                 spawn_blocking_bounded("desktop press_key", foreground_budget(1), move || {
+                     if wayland && modifiers.is_empty() {
+-                        crate::wayland::press_key_focused(&key)
++                        crate::wayland::with_key_hold_ms(hold_ms, || {
++                            crate::wayland::press_key_focused(&key)
++                        })
+                     } else if wayland {
+                         let mut keys = modifiers;
+                         keys.push(key);
+-                        crate::wayland::hotkey_focused(&keys)
++                        crate::wayland::with_key_hold_ms(hold_ms, || {
++                            crate::wayland::hotkey_focused(&keys)
++                        })
+                     } else {
+                         let refs: Vec<&str> = modifiers.iter().map(String::as_str).collect();
+                         crate::input::send_key_xtest(&key, &refs)
+@@ -128,6 +134,7 @@ impl Tool for PressKeyTool {
+         let mut mods: Vec<String> = args.str_array("modifiers");
+         let (combo_mods, key) = split_key_combo(&key);
+         mods.extend(combo_mods);
++        let hold_ms = args.opt_u64("hold_ms");
+ 
+         // Resolve the element token into both its owning window and exact
+         // child. Foreground delivery establishes child focus inside the
+@@ -386,9 +393,11 @@ impl Tool for PressKeyTool {
+                                 );
+                             }
+                         }
+-                        crate::wayland::keyboard_route::tracked(|| match chord {
+-                            Some(keys) => crate::wayland::hotkey_focused(&keys),
+-                            None => crate::wayland::press_key_focused(&key_w),
++                        crate::wayland::with_key_hold_ms(hold_ms, || {
++                            crate::wayland::keyboard_route::tracked(|| match chord {
++                                Some(keys) => crate::wayland::hotkey_focused(&keys),
++                                None => crate::wayland::press_key_focused(&key_w),
++                            })
+                         })
+                     },
+                 )
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs
+index 94e5ca5..ec27c16 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs
+@@ -132,6 +132,12 @@ fn paced_extra(chars: usize, pacing: crate::input::TypePacing) -> std::time::Dur
+     std::time::Duration::from_millis(pacing.delay_ms.saturating_mul(chars as u64))
+ }
+ 
++/// Extra call time the key-event typing route needs for per-key holds.
++fn key_hold_extra(chars: usize, hold_ms: Option<u64>) -> std::time::Duration {
++    let hold = hold_ms.unwrap_or(70).min(500);
++    std::time::Duration::from_millis(hold.saturating_mul(chars as u64))
++}
++
+ /// Structured payload for a `type_text` response. Keeps the legacy
+ /// `path`/`characters`/`verified` fields for back-compat and adds the cross-tool
+ /// `effect` tri-state. Linux's AT-SPI `insertText` return value acknowledges
+@@ -344,6 +350,8 @@ impl Tool for TypeTextTool {
+                     "window_id":{"type":"integer","description":"Window id from list_windows. Required with x/y; optional with element_token (the token carries it)."},
+                     "text":{"type":"string","description":"Text to type."},
+                     "delay_ms":{"type":"integer","minimum":0,"maximum":200,"description":"Milliseconds between characters. Default 0 sends batched key events (up to 16 per batch; Return and Tab stay real key presses). A positive value sends one key per character with this pause, for debounced search boxes and autocomplete."},
++                    "key_events":{"type":"boolean","description":"Send real key press/release events instead of compositor input-method text commits. Needed for apps/games that poll key state per frame (e.g. Flash Key.isDown); defaults to true when hold_ms is given."},
++                    "hold_ms":{"type":"integer","minimum":0,"maximum":500,"description":"How long each typed key stays down before release, in milliseconds (default 70 for key events, max 500). Supplying this forces key_events:true on Wayland."},
+                     "literal":{"type":"boolean","description":"Type text exactly as given; by default a trailing run of unbalanced agent-protocol closing tags is dropped."},
+                     "element_token": cua_driver_core::tool_schema::element_token_schema(),
+                     "x":{"type":"number","description":"Pixel X of the field to type into — the element px action form. Pass x,y (no element_token) and the tool pixel-clicks there to establish real renderer focus, then types. Use for Chromium/Electron inputs the AX path can't reach. Window-local pixels of the target window's own get_window_state screenshot by default (same convention as click); for get_desktop_state pixels pass scope:\"desktop\" (or coordinate_frame:\"desktop\") — a bare pid+x/y is otherwise misinterpreted as window-local and can focus the wrong widget."},
+@@ -370,16 +378,22 @@ impl Tool for TypeTextTool {
+             };
+             let text = cua_driver_core::text_sanitize::strip_unless_literal(&input.text, &args)
+                 .into_owned();
++            let hold_ms = input.hold_ms.map(u64::from);
++            let key_events = input.key_events.unwrap_or(false) || hold_ms.is_some();
+             position_named_session_keyboard_cursor(&self.state, &args, 0, 0, None, None, false)
+                 .await;
+             let wayland = crate::wayland::is_wayland();
+             let path = if wayland { "wayland_focused" } else { "xtest" };
+             let result = spawn_blocking_bounded(
+                 "desktop type_text",
+-                text_typing_budget(&text) + paced_extra(text.chars().count(), pacing),
++                text_typing_budget(&text)
++                    + paced_extra(text.chars().count(), pacing)
++                    + key_hold_extra(text.chars().count(), hold_ms),
+                 move || {
+                     if wayland {
+-                        wayland_focused_paced(&text, pacing)
++                        crate::wayland::with_key_events(hold_ms, key_events, || {
++                            wayland_focused_paced(&text, pacing)
++                        })
+                     } else {
+                         crate::input::send_type_text_xtest_paced(&text, pacing)
+                     }
+@@ -404,6 +418,9 @@ impl Tool for TypeTextTool {
+         // cua_driver_core::text_sanitize docs for rationale.
+         let text =
+             cua_driver_core::text_sanitize::strip_unless_literal(&text_raw, &args).into_owned();
++        let key_window_events = args.get("key_events").and_then(Value::as_bool).unwrap_or(false)
++            || args.get("hold_ms").is_some();
++        let hold_window_ms = args.opt_u64("hold_ms");
+         let resolved = match self.state.snapshots.resolve(pid as i32, &args) {
+             Ok(r) => r,
+             Err(e) => return e,
+@@ -742,7 +759,9 @@ impl Tool for TypeTextTool {
+                 let text_w = text.clone();
+                 let result = spawn_blocking_bounded(
+                     "type_text",
+-                    text_typing_budget(&text_w) + paced_extra(text_w.chars().count(), pacing),
++                    text_typing_budget(&text_w)
++                        + paced_extra(text_w.chars().count(), pacing)
++                        + key_hold_extra(text_w.chars().count(), hold_window_ms),
+                     move || {
+                         crate::interaction::with_target_foreground(
+                             pid,
+@@ -754,9 +773,15 @@ impl Tool for TypeTextTool {
+                                     "AT-SPI Component.GrabFocus returned false for element {idx}"
+                                 );
+                                 }
+-                                crate::wayland::keyboard_route::tracked(|| {
+-                                    wayland_focused_paced(&text_w, pacing)
+-                                })
++                                crate::wayland::with_key_events(
++                                    hold_window_ms,
++                                    key_window_events,
++                                    || {
++                                        crate::wayland::keyboard_route::tracked(|| {
++                                            wayland_focused_paced(&text_w, pacing)
++                                        })
++                                    },
++                                )
+                             },
+                         )
+                     },
+@@ -831,7 +856,9 @@ impl Tool for TypeTextTool {
+             let element = token.clone();
+             let result = spawn_blocking_bounded(
+                 "type_text",
+-                text_typing_budget(&text_w) + paced_extra(text_w.chars().count(), pacing),
++                text_typing_budget(&text_w)
++                    + paced_extra(text_w.chars().count(), pacing)
++                    + key_hold_extra(text_w.chars().count(), hold_window_ms),
+                 move || {
+                     crate::interaction::with_target_foreground(
+                         pid,
+@@ -846,9 +873,15 @@ impl Tool for TypeTextTool {
+                                     );
+                                 }
+                             }
+-                            crate::wayland::keyboard_route::tracked(|| {
+-                                wayland_focused_paced(&text_w, pacing)
+-                            })
++                            crate::wayland::with_key_events(
++                                hold_window_ms,
++                                key_window_events,
++                                || {
++                                    crate::wayland::keyboard_route::tracked(|| {
++                                        wayland_focused_paced(&text_w, pacing)
++                                    })
++                                },
++                            )
+                         },
+                     )
+                 },
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/libei.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/libei.rs
+index f2c945f..f13986f 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/wayland/libei.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/libei.rs
+@@ -143,10 +143,12 @@ enum Cmd {
+     },
+     PressKey {
+         keycode: u32,
++        hold_ms: u64,
+         reply: Sender<anyhow::Result<()>>,
+     },
+     KeySequence {
+         transitions: Vec<KeyTransition>,
++        hold_ms: u64,
+         reply: Sender<anyhow::Result<()>>,
+     },
+     Drag {
+@@ -359,6 +361,28 @@ pub fn type_text(text: &str) -> anyhow::Result<()> {
+     send_text(tx()?, text, DesktopFacts::read(), REPLY_WAIT)
+ }
+ 
++/// Like [`type_text`], with explicit control over how characters are sent:
++/// `hold_ms` sets how long each key-event character stays down, and
++/// `key_events_only` forces real key press/release events even where the
++/// compositor would otherwise take an `ei_text` input-method commit. Needed
++/// for apps/games that poll key state per frame (`Key.isDown`) rather than
++/// reading committed text.
++pub fn type_text_with_options(
++    text: &str,
++    hold_ms: Option<u64>,
++    key_events_only: bool,
++) -> anyhow::Result<()> {
++    ensure_started()?;
++    let mut desktop = DesktopFacts::read();
++    if let Some(hold_ms) = hold_ms {
++        desktop.key_hold_ms = hold_ms.min(MAX_TEXT_KEY_HOLD_MS);
++    }
++    if key_events_only {
++        desktop.key_events_only = true;
++    }
++    send_text(tx()?, text, desktop, REPLY_WAIT)
++}
++
+ fn send_text(
+     worker: &Sender<Cmd>,
+     text: &str,
+@@ -393,6 +417,12 @@ struct DesktopFacts {
+     /// only events that pass KWin's input filters, and KWin hands `ei_text`'s
+     /// text to the input method outside them, so text must go as keys.
+     window_bound: bool,
++    /// Force every character through key press/release events even when
++    /// `ei_text` is available. Apps/games that poll key state (Flash
++    /// `Key.isDown`, game loops) only see these, not input-method commits.
++    key_events_only: bool,
++    /// How long each key-event character stays down, in milliseconds.
++    key_hold_ms: u64,
+ }
+ 
+ impl DesktopFacts {
+@@ -405,6 +435,8 @@ impl DesktopFacts {
+                 .flatten(),
+             lock_keys: (!keyboard_known).then(lock_keys).flatten(),
+             window_bound: super::kwin_gate::armed(),
++            key_events_only: false,
++            key_hold_ms: TEXT_KEY_HOLD_MS,
+         }
+     }
+ }
+@@ -420,14 +452,22 @@ pub fn text_pacing(text: &str) -> Duration {
+     PART_SETTLE.saturating_mul(2).saturating_mul(parts)
+ }
+ 
+-/// Press + release a key by evdev code (e.g. `KEY_ENTER` = 28). For
+-/// modifier combos use the keyboard interface's modifier state explicitly.
+-pub fn press_key(keycode: u32) -> anyhow::Result<()> {
++/// Press + release a key by evdev code (e.g. `KEY_ENTER` = 28), holding it
++/// down for `hold_ms` milliseconds and flushing the press frame before the
++/// wait. For modifier combos use the keyboard interface's modifier state
++/// explicitly.
++///
++/// Holding across compositor frames matters for apps and games that poll key
++/// state once per tick (Flash `Key.isDown`, game loops): a press and release
++/// sent back-to-back in one socket write can both be consumed before the next
++/// frame, leaving the polled state false for the whole frame.
++pub fn press_key(keycode: u32, hold_ms: u64) -> anyhow::Result<()> {
+     ensure_started()?;
+     let (tx_r, rx_r) = bounded(1);
+     tx()?
+         .send(Cmd::PressKey {
+             keycode,
++            hold_ms,
+             reply: tx_r,
+         })
+         .map_err(|e| anyhow::anyhow!("libei worker channel closed: {e}"))?;
+@@ -438,8 +478,10 @@ pub fn press_key(keycode: u32) -> anyhow::Result<()> {
+ ///
+ /// The worker emits every transition in one emulation session and frames each
+ /// transition separately, allowing callers to hold modifiers while pressing a
+-/// key. Requests are capped to keep the synchronous worker responsive.
+-pub fn key_sequence(transitions: &[KeyTransition]) -> anyhow::Result<()> {
++/// key. A Release immediately following a Press of the same key is delayed by
++/// `hold_ms` so polled key state can observe it. Requests are capped to keep
++/// the synchronous worker responsive.
++pub fn key_sequence(transitions: &[KeyTransition], hold_ms: u64) -> anyhow::Result<()> {
+     validate_key_sequence(transitions)?;
+     if transitions.is_empty() {
+         return Ok(());
+@@ -450,6 +492,7 @@ pub fn key_sequence(transitions: &[KeyTransition]) -> anyhow::Result<()> {
+     tx()?
+         .send(Cmd::KeySequence {
+             transitions: transitions.to_vec(),
++            hold_ms,
+             reply: tx_r,
+         })
+         .map_err(|e| anyhow::anyhow!("libei worker channel closed: {e}"))?;
+@@ -467,6 +510,7 @@ fn validate_key_sequence(transitions: &[KeyTransition]) -> anyhow::Result<()> {
+     Ok(())
+ }
+ 
++#[cfg(test)]
+ fn emit_key_transitions(transitions: &[KeyTransition], mut emit: impl FnMut(KeyTransition, u64)) {
+     for (frame, transition) in transitions.iter().copied().enumerate() {
+         emit(transition, frame as u64);
+@@ -1122,6 +1166,10 @@ impl EisState {
+                 ptr_abs.motion_absolute(*x as f32, *y as f32);
+                 btn.button(button.to_evdev(), reis::ei::button::ButtonState::Press);
+                 device.frame(serial, event_time_us());
++                if let Some(context) = self.context.as_ref() {
++                    let _ = context.flush();
++                }
++                crate::interaction::pause(Duration::from_millis(CLICK_HOLD_MS));
+                 btn.button(button.to_evdev(), reis::ei::button::ButtonState::Released);
+                 device.frame(serial, event_time_us());
+             }
+@@ -1198,7 +1246,9 @@ impl EisState {
+                 scroll.scroll(*dx as f32, *dy as f32);
+                 device.frame(serial, event_time_us());
+             }
+-            Cmd::PressKey { keycode, .. } => {
++            Cmd::PressKey {
++                keycode, hold_ms, ..
++            } => {
+                 let device = self.device_with_interface("ei_keyboard").ok_or_else(|| {
+                     anyhow::anyhow!("no EIS keyboard device negotiated yet — wait for handshake")
+                 })?;
+@@ -1207,17 +1257,48 @@ impl EisState {
+ 
+                 kb.key(*keycode, reis::ei::keyboard::KeyState::Press);
+                 device.frame(serial, event_time_us());
++                if let Some(context) = self.context.as_ref() {
++                    let _ = context.flush();
++                }
++                let hold = (*hold_ms).min(MAX_KEY_HOLD_MS);
++                if hold > 0 {
++                    crate::interaction::pause(Duration::from_millis(hold));
++                }
+                 kb.key(*keycode, reis::ei::keyboard::KeyState::Released);
+                 device.frame(serial, event_time_us());
+             }
+-            Cmd::KeySequence { transitions, .. } => {
++            Cmd::KeySequence {
++                transitions,
++                hold_ms,
++                ..
++            } => {
+                 let device = self.device_with_interface("ei_keyboard").ok_or_else(|| {
+                     anyhow::anyhow!("no EIS keyboard device negotiated yet — wait for handshake")
+                 })?;
+                 let serial = self.last_serial;
+                 let kb = require_device_interface::<reis::ei::Keyboard>(&self.devices, &device)?;
+-
+-                emit_key_transitions(transitions, |transition, _frame| {
++                let hold = (*hold_ms).min(MAX_KEY_HOLD_MS);
++                let mut previous: Option<KeyTransition> = None;
++
++                for transition in transitions.iter().copied() {
++                    // Give a modifier press a moment to land before the next
++                    // press, so the chord resolves with the modifier active.
++                    if matches!(transition, KeyTransition::Press(_))
++                        && matches!(previous, Some(KeyTransition::Press(_)))
++                    {
++                        crate::interaction::pause(Duration::from_millis(MODIFIER_SETTLE_MS));
++                    }
++                    // Hold the final key of a chord (a Release immediately after
++                    // its own Press) across compositor frames before releasing.
++                    if let (
++                        Some(KeyTransition::Press(previous_code)),
++                        KeyTransition::Release(release_code),
++                    ) = (previous, transition)
++                    {
++                        if previous_code == release_code && hold > 0 {
++                            crate::interaction::pause(Duration::from_millis(hold));
++                        }
++                    }
+                     let (keycode, state) = match transition {
+                         KeyTransition::Press(keycode) => {
+                             (keycode, reis::ei::keyboard::KeyState::Press)
+@@ -1228,7 +1309,11 @@ impl EisState {
+                     };
+                     kb.key(keycode, state);
+                     device.frame(serial, event_time_us());
+-                });
++                    if let Some(context) = self.context.as_ref() {
++                        let _ = context.flush();
++                    }
++                    previous = Some(transition);
++                }
+             }
+             Cmd::TypeText { .. } | Cmd::Shutdown => {}
+         }
+@@ -1293,10 +1378,13 @@ impl EisState {
+     }
+ 
+     fn send_tap(&self, code: u32) -> anyhow::Result<()> {
+-        self.send_keys(&[TypedKey {
+-            code,
+-            modifiers: Vec::new(),
+-        }])
++        self.send_keys(
++            &[TypedKey {
++                code,
++                modifiers: Vec::new(),
++            }],
++            TEXT_KEY_HOLD_MS,
++        )
+     }
+ 
+     fn poll_timeout(&self) -> Duration {
+@@ -1334,6 +1422,7 @@ impl EisState {
+                     settle,
+                     next_step_at: Instant::now(),
+                     unacknowledged: None,
++                    key_hold_ms: desktop.key_hold_ms,
+                     ticket,
+                     action,
+                     reply,
+@@ -1385,7 +1474,10 @@ impl EisState {
+             return Ok((vec![TextStep::Utf8(text.into_owned())], Duration::ZERO));
+         }
+         let ei_text = self.device_with_interface("ei_text").is_some();
+-        let keys_only = !ei_text || desktop.x11_app_may_have_focus || desktop.window_bound;
++        let keys_only = !ei_text
++            || desktop.x11_app_may_have_focus
++            || desktop.window_bound
++            || desktop.key_events_only;
+         if keys_only || text.contains('\n') {
+             // Return is a key too, so a line break needs a keyboard state keys can trust.
+             let (map, keyboard) = match &self.keymap {
+@@ -1438,8 +1530,8 @@ impl EisState {
+             return Ok(false);
+         }
+         let callback = match &job.action {
+-            Some(action) => action.admit(|| self.send_text_step(step))??,
+-            None => self.send_text_step(step)?,
++            Some(action) => action.admit(|| self.send_text_step(step, job.key_hold_ms))??,
++            None => self.send_text_step(step, job.key_hold_ms)?,
+         };
+         let chars = step.chars();
+         job.steps.pop_front();
+@@ -1449,7 +1541,11 @@ impl EisState {
+ 
+     /// Send one step and ask EIS to acknowledge it. Its keys are all released by
+     /// the end of the step, so stopping between steps leaves nothing held.
+-    fn send_text_step(&self, step: &TextStep) -> anyhow::Result<reis::ei::Callback> {
++    fn send_text_step(
++        &self,
++        step: &TextStep,
++        key_hold_ms: u64,
++    ) -> anyhow::Result<reis::ei::Callback> {
+         let serial = self.last_serial;
+         match step {
+             TextStep::Utf8(text) => {
+@@ -1460,7 +1556,7 @@ impl EisState {
+                 device.frame(serial, event_time_us());
+             }
+             TextStep::Return => self.send_tap(KEY_ENTER)?,
+-            TextStep::Keys(keys) => self.send_keys(keys)?,
++            TextStep::Keys(keys) => self.send_keys(keys, key_hold_ms)?,
+         }
+         let (Some(connection), Some(context)) = (&self.connection, &self.context) else {
+             anyhow::bail!("EIS connection unavailable for input acknowledgement");
+@@ -1470,22 +1566,44 @@ impl EisState {
+         Ok(callback)
+     }
+ 
+-    fn send_keys(&self, keys: &[TypedKey]) -> anyhow::Result<()> {
++    fn send_keys(&self, keys: &[TypedKey], key_hold_ms: u64) -> anyhow::Result<()> {
+         use reis::ei::keyboard::KeyState::{Press, Released};
++        let key_hold_ms = key_hold_ms.min(MAX_KEY_HOLD_MS);
+         let device = self
+             .device_with_interface("ei_keyboard")
+             .ok_or_else(|| anyhow::anyhow!("the EIS keyboard device went away"))?;
+         let kb = require_device_interface::<reis::ei::Keyboard>(&self.devices, &device)?;
+         let serial = self.last_serial;
++        let flush = || {
++            if let Some(context) = self.context.as_ref() {
++                let _ = context.flush();
++            }
++        };
+         let send = |code: u32, state| {
+             kb.key(code, state);
+             device.frame(serial, event_time_us());
+         };
+         for key in keys {
+-            key.modifiers.iter().for_each(|&m| send(m, Press));
++            for &modifier in &key.modifiers {
++                send(modifier, Press);
++            }
++            if !key.modifiers.is_empty() {
++                flush();
++                crate::interaction::pause(Duration::from_millis(MODIFIER_SETTLE_MS));
++            }
+             send(key.code, Press);
++            flush();
++            // Hold each character across at least one compositor frame before
++            // releasing it; back-to-back press/release frames are invisible to
++            // apps polling key state per frame.
++            if key_hold_ms > 0 {
++                crate::interaction::pause(Duration::from_millis(key_hold_ms));
++            }
+             send(key.code, Released);
+-            key.modifiers.iter().rev().for_each(|&m| send(m, Released));
++            for &modifier in key.modifiers.iter().rev() {
++                send(modifier, Released);
++            }
++            flush();
+         }
+         Ok(())
+     }
+@@ -1591,8 +1709,29 @@ const NOT_ACKNOWLEDGED: &str = "EIS did not acknowledge input within 5s; deliver
+ /// Text and keys reach an app by separate paths, so each part gets time to land
+ /// before the next one is sent.
+ const PART_SETTLE: Duration = Duration::from_millis(50);
++/// Default time a single key or chord's final key stays down before release,
++/// long enough to span more than one 60 Hz compositor/app frame. Apps that poll
++/// key state (Flash `Key.isDown`, game loops) otherwise miss a press and release
++/// that arrive in the same dispatcher cycle.
++pub const DEFAULT_KEY_HOLD_MS: u64 = 100;
++/// Per-character hold when typing text as key events. Must span a full
++/// 24 fps Flash frame (41.67 ms) so polled `Key.isDown` sees the key down.
++const TEXT_KEY_HOLD_MS: u64 = 70;
++/// Pause between a modifier press and the key it modifies.
++const MODIFIER_SETTLE_MS: u64 = 8;
++/// Time a synthetic mouse button stays down before release. Long enough to
++/// span a 24 fps Flash frame so SWF buttons (which observe button state per
++/// frame) see the press before the release.
++const CLICK_HOLD_MS: u64 = 70;
++/// Upper bound on a caller-requested key hold.
++const MAX_KEY_HOLD_MS: u64 = 5_000;
++/// Upper bound on a per-character hold for `type_text` (each key blocks the
++/// libei worker for the hold, so text holds stay short).
++const MAX_TEXT_KEY_HOLD_MS: u64 = 500;
+ /// Keys sent before waiting for EIS to catch up, so a long text never outruns it.
+-const KEYS_PER_STEP: usize = 64;
++/// Kept small so a text hold blocks the libei worker for at most a couple of
++/// seconds and EIS pings are still serviced between steps.
++const KEYS_PER_STEP: usize = 4;
+ const KEY_ENTER: u32 = 28;
+ 
+ /// A piece of a text going out, acknowledged by EIS before the next.
+@@ -1619,6 +1758,8 @@ struct TextJob {
+     total: usize,
+     done: usize,
+     next_step_at: Instant,
++    /// Per-character hold when a step goes out as key events.
++    key_hold_ms: u64,
+     /// The step EIS has not acknowledged: its callback, when it went, its characters.
+     unacknowledged: Option<(reis::ei::Callback, Instant, usize)>,
+     ticket: Arc<TextTicket>,
+@@ -2838,6 +2979,8 @@ mod typing_route_tests {
+             active_layout: Some(DE),
+             lock_keys: Some(LockKeys::default()),
+             window_bound: false,
++            key_events_only: false,
++            key_hold_ms: 0,
+         };
+ 
+         // The first text taps Shift, once, to see if the compositor reports it.
+@@ -2877,6 +3020,8 @@ mod typing_route_tests {
+             active_layout: Some(0),
+             lock_keys: None,
+             window_bound: false,
++            key_events_only: false,
++            key_hold_ms: 0,
+         };
+ 
+         // A held Shift would turn digits into symbols too, so nothing goes out.
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs
+index 0e9a3ab..7d10f4c 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs
+@@ -1904,7 +1904,7 @@ impl DesktopInputSpace {
+         anyhow::ensure!(
+             snapshot.frame.outputs.len() <= 1
+                 || snapshot.frame.output_contains_layout(layout_x, layout_y),
+-            "desktop point ({x}, {y}) is not on a powered monitor in the current layout; call get_desktop_state again"
++            "desktop point ({x}, {y}) is not on a powered monitor in the current layout; if this session used a downscaled get_desktop_state, call get_desktop_state with max_image_dimension:0 for native coordinates or pass pixels of the last screenshot (points inside the capped image are treated as screenshot pixels)"
+         );
+         if let Some(distorted) = &self.kwin_distorted {
+             distorted.admit(&snapshot.frame, (x, y), (layout_x, layout_y))?;
+@@ -3833,14 +3833,92 @@ fn libei_type_text(text: &str) -> anyhow::Result<()> {
+     if text.is_empty() {
+         return Ok(());
+     }
+-    libei::type_text(text).inspect(|()| note_route(KeyboardVia::Libei))
++    let (hold_ms, key_events_only) = current_key_events();
++    libei::type_text_with_options(text, hold_ms, key_events_only)
++        .inspect(|()| note_route(KeyboardVia::Libei))
++}
++
++#[cfg(feature = "portal-input")]
++thread_local! {
++    /// Per-call key hold override, read by the libei key/chord helpers on the
++    /// same thread that runs the tool's blocking input closure.
++    static KEY_HOLD_MS: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
++    /// Per-call override forcing `type_text` to send real key events instead
++    /// of compositor text commits (`ei_text`).
++    static KEY_EVENTS_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
++}
++
++/// Run `f` with a key-hold override (milliseconds) for libei key events sent
++/// from this thread. `None` restores the default hold.
++pub fn with_key_hold_ms<R>(hold_ms: Option<u64>, f: impl FnOnce() -> R) -> R {
++    #[cfg(feature = "portal-input")]
++    {
++        struct Reset(Option<u64>);
++        impl Drop for Reset {
++            fn drop(&mut self) {
++                KEY_HOLD_MS.with(|cell| cell.set(self.0));
++            }
++        }
++        let previous = KEY_HOLD_MS.with(|cell| cell.replace(hold_ms));
++        let _reset = Reset(previous);
++        f()
++    }
++    #[cfg(not(feature = "portal-input"))]
++    {
++        let _ = hold_ms;
++        f()
++    }
++}
++
++/// Run `f` with `type_text` forced through real key press/release events
++/// (and an optional per-key hold), so apps that poll key state per frame see
++/// the characters. `false` restores the default routing.
++pub fn with_key_events<R>(
++    hold_ms: Option<u64>,
++    key_events_only: bool,
++    f: impl FnOnce() -> R,
++) -> R {
++    #[cfg(feature = "portal-input")]
++    {
++        struct Reset(Option<u64>, bool);
++        impl Drop for Reset {
++            fn drop(&mut self) {
++                KEY_HOLD_MS.with(|cell| cell.set(self.0));
++                KEY_EVENTS_ONLY.with(|cell| cell.set(self.1));
++            }
++        }
++        let previous_hold = KEY_HOLD_MS.with(|cell| cell.replace(hold_ms));
++        let previous_events = KEY_EVENTS_ONLY.with(|cell| cell.replace(key_events_only));
++        let _reset = Reset(previous_hold, previous_events);
++        f()
++    }
++    #[cfg(not(feature = "portal-input"))]
++    {
++        let _ = (hold_ms, key_events_only);
++        f()
++    }
++}
++
++#[cfg(feature = "portal-input")]
++fn current_key_hold_ms() -> u64 {
++    KEY_HOLD_MS
++        .with(|cell| cell.get())
++        .unwrap_or(libei::DEFAULT_KEY_HOLD_MS)
++}
++
++#[cfg(feature = "portal-input")]
++fn current_key_events() -> (Option<u64>, bool) {
++    (
++        KEY_HOLD_MS.with(|cell| cell.get()),
++        KEY_EVENTS_ONLY.with(|cell| cell.get()),
++    )
+ }
+ 
+ #[cfg(feature = "portal-input")]
+ fn libei_press_key(key: &str) -> anyhow::Result<()> {
+     let keycode = key_to_evdev(key)
+         .ok_or_else(|| anyhow::anyhow!("no evdev keycode mapping for key '{key}' (libei path)"))?;
+-    libei::press_key(keycode).inspect(|()| note_route(KeyboardVia::Libei))
++    libei::press_key(keycode, current_key_hold_ms()).inspect(|()| note_route(KeyboardVia::Libei))
+ }
+ 
+ #[cfg(feature = "portal-input")]
+@@ -3864,7 +3942,8 @@ fn libei_hotkey(mods: &[String], key: &str) -> anyhow::Result<()> {
+     transitions.push(Press(keycode));
+     transitions.push(Release(keycode));
+     transitions.extend(modifier_codes.iter().rev().copied().map(Release));
+-    libei::key_sequence(&transitions).inspect(|()| note_route(KeyboardVia::Libei))
++    libei::key_sequence(&transitions, current_key_hold_ms())
++        .inspect(|()| note_route(KeyboardVia::Libei))
+ }
+ 
+ /// Map cua key names to Linux evdev keycodes for the libei `press_key` path

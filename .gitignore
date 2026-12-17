@@ -1,0 +1,8 @@
+# Local build/output and private working data (kept out of the public repo)
+/target/
+/src/
+/backup/
+/notes/
+__pycache__/
+*.pyc
+.DS_Store
