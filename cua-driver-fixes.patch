@@ -1,5 +1,5 @@
 diff --git a/libs/cua-driver/rust/Cargo.lock b/libs/cua-driver/rust/Cargo.lock
-index 40089fe..5077a3d 100644
+index 40089fe..83b0f7c 100644
 --- a/libs/cua-driver/rust/Cargo.lock
 +++ b/libs/cua-driver/rust/Cargo.lock
 @@ -1208,7 +1208,7 @@ dependencies = [
@@ -7,7 +7,7 @@ index 40089fe..5077a3d 100644
  [[package]]
  name = "cua-cursor-motion"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.3"
++version = "0.76.5-nightly.20261217.4"
  dependencies = [
   "serde",
   "serde_json",
@@ -16,7 +16,7 @@ index 40089fe..5077a3d 100644
  [[package]]
  name = "cua-driver"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.3"
++version = "0.76.5-nightly.20261217.4"
  dependencies = [
   "aes",
   "anyhow",
@@ -25,7 +25,7 @@ index 40089fe..5077a3d 100644
  [[package]]
  name = "cua-driver-bindgen"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.3"
++version = "0.76.5-nightly.20261217.4"
  dependencies = [
   "cbindgen",
   "uniffi",
@@ -34,7 +34,7 @@ index 40089fe..5077a3d 100644
  [[package]]
  name = "cua-driver-contract"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.3"
++version = "0.76.5-nightly.20261217.4"
  dependencies = [
   "schemars",
   "serde",
@@ -43,7 +43,7 @@ index 40089fe..5077a3d 100644
  [[package]]
  name = "cua-driver-core"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.3"
++version = "0.76.5-nightly.20261217.4"
  dependencies = [
   "anyhow",
   "async-trait",
@@ -52,7 +52,7 @@ index 40089fe..5077a3d 100644
  [[package]]
  name = "cua-driver-e2e"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.3"
++version = "0.76.5-nightly.20261217.4"
  dependencies = [
   "base64",
   "core-foundation",
@@ -61,7 +61,7 @@ index 40089fe..5077a3d 100644
  [[package]]
  name = "cua-driver-sdk"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.3"
++version = "0.76.5-nightly.20261217.4"
  dependencies = [
   "async-trait",
   "core-foundation",
@@ -70,7 +70,7 @@ index 40089fe..5077a3d 100644
  [[package]]
  name = "cua-driver-testkit"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.3"
++version = "0.76.5-nightly.20261217.4"
  dependencies = [
   "arbitrary",
   "async-trait",
@@ -79,7 +79,7 @@ index 40089fe..5077a3d 100644
  [[package]]
  name = "cua-driver-uia"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.3"
++version = "0.76.5-nightly.20261217.4"
  dependencies = [
   "anyhow",
   "cua-driver-core",
@@ -88,7 +88,7 @@ index 40089fe..5077a3d 100644
  [[package]]
  name = "cursor-overlay"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.3"
++version = "0.76.5-nightly.20261217.4"
  dependencies = [
   "anyhow",
   "cua-cursor-motion",
@@ -97,7 +97,7 @@ index 40089fe..5077a3d 100644
  [[package]]
  name = "cursor-theme-cli"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.3"
++version = "0.76.5-nightly.20261217.4"
  dependencies = [
   "anyhow",
   "cursor-overlay",
@@ -106,7 +106,7 @@ index 40089fe..5077a3d 100644
  [[package]]
  name = "platform-linux"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.3"
++version = "0.76.5-nightly.20261217.4"
  dependencies = [
   "anyhow",
   "ashpd",
@@ -115,7 +115,7 @@ index 40089fe..5077a3d 100644
  [[package]]
  name = "platform-macos"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.3"
++version = "0.76.5-nightly.20261217.4"
  dependencies = [
   "anyhow",
   "async-trait",
@@ -124,12 +124,12 @@ index 40089fe..5077a3d 100644
  [[package]]
  name = "platform-windows"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.3"
++version = "0.76.5-nightly.20261217.4"
  dependencies = [
   "anyhow",
   "async-trait",
 diff --git a/libs/cua-driver/rust/Cargo.toml b/libs/cua-driver/rust/Cargo.toml
-index 69bc97a..ffb9060 100644
+index 69bc97a..6f0dd02 100644
 --- a/libs/cua-driver/rust/Cargo.toml
 +++ b/libs/cua-driver/rust/Cargo.toml
 @@ -19,7 +19,7 @@ members = [
@@ -137,17 +137,17 @@ index 69bc97a..ffb9060 100644
  
  [workspace.package]
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261217.3"
++version = "0.76.5-nightly.20261217.4"
  edition = "2021"
  authors = ["trycua"]
  license = "MIT"
 diff --git a/libs/cua-driver/rust/VERSION b/libs/cua-driver/rust/VERSION
-index fadc736..2102427 100644
+index fadc736..28f7994 100644
 --- a/libs/cua-driver/rust/VERSION
 +++ b/libs/cua-driver/rust/VERSION
 @@ -1 +1 @@
 -0.76.4
-+0.76.5-nightly.20261217.3
++0.76.5-nightly.20261217.4
 diff --git a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs b/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
 index d211ed3..4b3abe7 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs

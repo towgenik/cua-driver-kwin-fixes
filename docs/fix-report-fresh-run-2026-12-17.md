@@ -5,7 +5,7 @@ Response to
 (the report after the first fix round). Source fork:
 `/home/user/src/cua-driver-kwin-fixes/src`, base tag
 `nightly-cua-driver-rs-v0.76.5-nightly.20261216.49717383645`, built and installed as
-`0.76.5-nightly.20261217.3`, running under `app-ai.cua.driver.service` on
+`0.76.5-nightly.20261217.4`, running under `app-ai.cua.driver.service` on
 KDE Plasma 6 / KWin 6.8.4 Wayland.
 
 ## What was fixed

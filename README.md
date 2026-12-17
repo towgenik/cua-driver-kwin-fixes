@@ -90,7 +90,7 @@ Verify the built binary:
 ./scripts/stage_release.sh ./target/release/cua-driver
 ```
 
-The stage script copies the binary plus `cua-cursor-theme`/`wayland-helper` from the current release into `~/.cua-driver/packages/releases/0.76.5-nightly.20261217.3-x86_64-unknown-linux-gnu/` and atomically repoints `~/.cua-driver/packages/current`.
+The stage script copies the binary plus `cua-cursor-theme`/`wayland-helper` from the current release into `~/.cua-driver/packages/releases/0.76.5-nightly.20261217.4-x86_64-unknown-linux-gnu/` and atomically repoints `~/.cua-driver/packages/current`.
 
 For daemon persistence and KDE portal token stability, use a systemd user unit named `app-ai.cua.driver.service` matching `~/.local/share/applications/ai.cua.driver.desktop` (`Name=Cua Driver`):
 
@@ -115,7 +115,7 @@ X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
 
 On the first input under a new portal `app_id`, KDE shows **"Remote Control Requested — Allow Cua Driver to gain remote control privileges?"**; tick "Allow the application to do this without asking next time" and choose Allow once. The restore token in `~/.config/cua-driver/libei-persistent.token` is then scoped to `ai.cua.driver` and survives future restarts of the same unit without a prompt. Starting the daemon from a terminal instead gives it `app_id=org.kde.konsole` and will not match that token.
 
-> The patched build reports its own release version (`0.76.5-nightly.20261217.3` in the latest release) and its `check-update` / `update --apply` paths point at `towgenik/cua-driver-kwin-fixes` rather than `trycua/cua`. See **Updating** below.
+> The patched build reports its own release version (`0.76.5-nightly.20261217.4` in the latest release) and its `check-update` / `update --apply` paths point at `towgenik/cua-driver-kwin-fixes` rather than `trycua/cua`. See **Updating** below.
 
 ## Updating
 

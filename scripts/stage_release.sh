@@ -8,7 +8,7 @@ REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILT="${1:-$REPO_ROOT/target/release/cua-driver}"
 PKG="$HOME/.cua-driver/packages"
 CUR="$(readlink -f "$PKG/current")"
-NEW_NAME="${CUA_DRIVER_RELEASE_NAME:-0.76.5-nightly.20261217.3-x86_64-unknown-linux-gnu}"
+NEW_NAME="${CUA_DRIVER_RELEASE_NAME:-0.76.5-nightly.20261217.4-x86_64-unknown-linux-gnu}"
 NEW="$PKG/releases/$NEW_NAME"
 
 [ -x "$BUILT" ] || { echo "missing built binary: $BUILT" >&2; exit 1; }
