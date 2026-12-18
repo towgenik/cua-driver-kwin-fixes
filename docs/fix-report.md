@@ -1,5 +1,12 @@
 # Quiz Parampaa / CUA machine fix report — 2026-12-17
 
+> Historical initial-round report. Current contracts supersede the original
+> `hold_ms` cap of 5000 ms: `press_key`/`hotkey` now advertise and enforce
+> `hold_ms` 0–30000 ms consistently; `run_script` limits are now 16 MiB source,
+> 256 MiB default heap (64 MiB–1 GiB operator-tunable), 16 MiB default result
+> cap, and 2 concurrent scripts. See `fix-report-fresh-run-2026-12-17.md` and
+> `runtime-decision-layer.md` for current behavior.
+
 Fixes applied to this machine's computer-use stack (cua-driver 0.76.5-nightly on KDE Plasma 6 / KWin 6.8.4
 native Wayland) in response to
 `~/Documents/reports/parampaa-cua-limitations-2026-12-17.md`.

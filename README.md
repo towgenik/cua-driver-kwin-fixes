@@ -27,8 +27,11 @@ This repository contains a single patch, helper scripts, and build/install tooli
 
 | Area | Changes |
 | --- | --- |
-| Keyboard (`platform-linux/src/wayland/libei.rs`, `wayland/mod.rs`, `tools/press_key.rs`, `tools/hotkey.rs`, `tools/type_text.rs`) | Held key frames with flush + pause; `hold_ms` on `press_key`/`hotkey` (0–5000 ms, default 100); `type_text.key_events` and `hold_ms` (0–500 ms, default 70, forces key-event route); per-character hold in `send_keys`; 8 ms modifier settle; budget accounting; `Cmd::Click` holds 70 ms. |
-| Clicks / latency (`tools/click.rs`) | Batched desktop clicks skip the cosmetic agent-cursor arrival wait (`StepPacing::current() == Batched`; respects `CUA_DRIVER_BATCH_PACING=full` and last-step Single). |
+| Keyboard (`platform-linux/src/wayland/libei.rs`, `wayland/mod.rs`, `tools/press_key.rs`, `tools/hotkey.rs`, `tools/type_text.rs`) | Held key frames with flush + pause; `hold_ms` on `press_key`/`hotkey` (0–30000 ms, default 100); `type_text.key_events` and `hold_ms` (0–500 ms, default 70, forces key-event route); per-character hold in `send_keys`; 8 ms modifier settle; approach-pixel motion frame for hover updates; budget accounting; `Cmd::Click` holds 70 ms. |
+| Clicks / latency (`tools/click.rs`) | Direct and batched desktop clicks skip the ~620 ms cosmetic cursor-glide arrival wait by default (`wait_for_cursor:true` opts in); batch pacing and last-step Single respect `CUA_DRIVER_BATCH_PACING=full`; coordinate quantization uses `floor` (pixel-column convention) for thin strokes; desktop-frame window mapping works on KWin synthetic IDs. |
+| Runtime decision/tracking layer (`core/decision/`, `core/agent_runtime/`, `core/agent_tools.rs`, `core/raw_capture.rs`, `platform-linux/src/raw_capture_provider.rs`) | OpenCode Go System One / OpenAI Decisions client with runtime KWallet key, fixed origin, exact endpoint/model allowlist, key scrubbing, EXIF-upright baseline JPEG/PNG image prep (280–1568 px) with source-box transform metadata, strict typed-answer validation, auto box+noul pairing; `decide`, `capture_gate`, `track` (persistent local Python sidecar: OpenCV TrackerNano when configured/discovered, NumPy NCC fallback, score/NCC/size/innovation gates, frozen/blank coasting to requery, velocity lead, session-scoped ids, out-of-frame click refusal), `stream_actions` (strict pre-effects validation, gated/paced safe steps, `isError` on failure), `auto_click` non-vision-first router; `cua.captureGate`/`waitForChange`/`decide`/`track`/`streamActions`/`autoClick`/`uniqueSession` helpers. See `docs/runtime-decision-layer.md` and skill `DECISION.md`. |
+| Script/capture limits | `run_script` source 16 MiB, QuickJS heap 256 MiB default (64 MiB–1 GiB operator config/env), serialized result cap 16 MiB, concurrency gate default 2; MCP HTTP body 64 MiB; CLI bounded script reads; nested driver refusal codes (`refusal.code`) preserved into script errors. |
+| MCP proxy compatibility / sessions | Proxy accepts newer/unknown daemon output schemas dynamically; daemon withholds `output_schema` from legacy proxies unless `list` opts in with `include_output_schema:true`; `session_ended` refusals carry reason/can_restart/session and correct hints, SdkAdapter mirror poisoning fixed, daemon early guard annotated, CLI prints stderr failure + screenshot-not-written warnings. |
 | Execution script (`cua-driver-core/src/script_tool.rs`, `prelude.js`) | `get_desktop_state` allowed in `run_script`; `screenshot_out_file` blocked for `get_desktop_state`/`get_window_state` inside scripts; new `capture_desktop` host op + `cua.captureDesktop({max_image_dimension?, region?})` / `cua.decodeBase64()` returning compact RGBA pixel grids with mapping metadata. |
 | Captures / coordinates (`tools/get_desktop_state.rs`, `tools/move_cursor.rs`, `core/desktop_capture_scale.rs`, `cua-driver/src/cli.rs`) | `get_desktop_state` supports `screenshot_format: "png"\|"jpeg"` and `screenshot_quality: 1..95`; hybrid capped/native desktop coordinate mapping; `move_cursor` honors `coordinate_frame:"desktop"`; bare one-shot CLI `move_cursor` defaults to desktop scope (real pointer). |
 | Recording (`core/recording.rs`) | If `record_video: true` fails to start, abort instead of silently running unbounded per-turn PNG trajectory capture; start new video before finalizing an existing recording. |
@@ -51,6 +54,7 @@ scripts/transcode-proof.sh    # parallel keyframe-sampled proof transcoder with 
 systemd/app-ai.cua.driver.service
 docs/fix-report.md            # detailed verification report (initial fix round)
 docs/fix-report-fresh-run-2026-12-17.md  # verification report for fresh-run usability fixes
+docs/runtime-decision-layer.md # System One/Decisions, capture gate, tracker, streaming, auto_click, benchmarks & usage
 docs/proof-video-workflow.md  # OBS stop hygiene, proof crop/timer/size workflow
 ```
 
@@ -175,6 +179,9 @@ cua-driver call run_script '{"script":"await cua.keyDown(\"a\"); await cua.keyDo
 # Long / crisp hold accepted and held for the full duration
 cua-driver call hotkey '{"scope":"desktop","keys":["shift","6"],"hold_ms":6500}'
 
+# Runtime helpers inside run_script (waitForChange/decide/captureGate/track/streamActions/autoClick)
+cua-driver call run_script '{"script":"const shot=await cua.captureGate({region:{x:560,y:212,width:800,height:628},mode:\"frame\"}); return {id:shot.capture_id,w:shot.current.width};"}'
+
 # Run a JavaScript watcher/automation from a file in one daemon roundtrip
 cua-driver call run_script --script-file solve.js --timeout-ms 60000
 
@@ -192,6 +199,41 @@ cua-driver call get_window_state '{"pid":2068307,"window_id":3758096388,"include
   ./scripts/uinput_key.py --hold a --hold-ms 1500
   ./scripts/ydotool_key.py --text one --hold-ms 100
   ```
+
+## Runtime decision and local tracking
+
+The daemon-side runtime (no chat LLM) exposes:
+
+| Tool | Purpose |
+| --- | --- |
+| `decide` | Allowlisted OpenCode Go System One / OpenAI Decisions typed questions (`choice`, `score`, `noul`/`predicate`, `box` + paired presence). Default `jev-1.14` native System One; also `gemini-decision-1`, `gemini-decision-2`, `gpt-6-luna-decision`. API key is read only from KDE KWallet at runtime. |
+| `capture_gate` | Raw in-daemon frame ring + `change`/`stable`/`frame` gate with session `capture_id` freshness; optional trigger PNG. Tight ROI is milliseconds. |
+| `track` | Detect-once local CPU tracking (`init`/`update`/`predict`/`run`/`status`/`stop`/`ping`/`list`) with persistent sidecar (OpenCV `TrackerNano` when cv2+weights are configured/discovered, else NumPy NCC), score/NCC/size/innovation gates, frozen/blank coasting to `requery_needed`, velocity lead, optional click. Never `TrackerVit`. |
+| `stream_actions` | Paced, optionally gated safe action sequence (up to 500 steps, 60 s/step delay, 10 min budget) in one call with per-step results/observe and error status. |
+| `auto_click` | Non-vision-first click router: explicit element token → browser DOM ref → AT-SPI role/name/text lookup → one visual `decide` box+presence fallback; `dry_run` supported. |
+
+All five are available inside `run_script` as `cua.captureGate()`, `cua.waitForChange()`, `cua.decide()`, `cua.track()`, `cua.streamActions()`, and `cua.autoClick()` (plus `cua.uniqueSession(prefix)`).
+
+- **Benchmark (2026-12-19 live):** 366/366 calls succeeded, all four models 100% on
+  choice/score/noul; `jev-1.14` native System One was the only box-capable path
+  (14/14 paired presence+valid box results, mean IoU 0.787, center error 4.4 px)
+  and default; overall P50/P95: Jev System One 540/860 ms, Decisions 520/1005 ms;
+  GPT-6 Luna System One 712/1261 ms (lowest cost ~$65e-6/call).
+- **Config (non-secret):** env `CUA_DRIVER_DECISION_MODEL`,
+  `CUA_DRIVER_DECISION_ENDPOINT` (`systemone`|`openai_decisions`),
+  `CUA_DRIVER_DECISION_TIMEOUT_MS`, `CUA_DRIVER_DECISION_CONNECT_TIMEOUT_MS`, or
+  matching `~/.cua-driver/config.json` keys `decision_model`, `decision_endpoint`,
+  `decision_timeout_ms`, `decision_connect_timeout_ms`; per-call `model`/`endpoint`
+  override. Tracker: `CUA_TRACKER_PYTHON`, `CUA_TRACKER_MODELS_DIR`,
+  `CUA_TRACKER_BACKBONE`, `CUA_TRACKER_NECKHEAD`; auto-discovers
+  `~/.local/share/cua-driver/tracker/venv/bin/python` and models in
+  `~/.local/share/cua-driver/tracker/models`.
+- **Prerequisites:** raw capture and KWallet are Linux/KWin + KDE-specific;
+  other hosts return `capture_unavailable`/`decision_key_unavailable`. Tracker
+  needs `python3`+`numpy`. See [docs/runtime-decision-layer.md](docs/runtime-decision-layer.md)
+  (also shipped as `skill://cua-driver/DECISION.md` and `get_guide({topic:"decision"})`)
+  for exact parameters/defaults, benchmark table, direct-call vs local-tracking
+  guidance, and copy-paste examples.
 
 ## Proof-video helper
 
