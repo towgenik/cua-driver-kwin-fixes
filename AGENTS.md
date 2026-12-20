@@ -371,3 +371,25 @@ success. Working release: `0.76.5-nightly.20261220.1`.
     GIMP at end -> alpha bbox None. Active window stayed OpenCode throughout.
   - Tests: overlay 44 pass; kwin_helper 7 pass; desktop_click_arrival 6 pass;
     kwin_helper_contract 7 pass. Skills synced.
+
+## PhotoGIMP red rocket background test (2026-12-20 ~23:20 local)
+
+- Cleared the house using background `hotkey ctrl+a`, `press_key delete`,
+  `hotkey ctrl+shift+a` on GIMP main pid 1272019 (window id 3758096386),
+  then confirmed white canvas.
+- Used GIMP's Python Console (opened via background `/` action search and typed
+  through KWin target input) only to set context color / brush size / deselect
+  (`Gimp.context_set_foreground`, `context_set_brush_size`, `Selection.none`).
+  Closing the console was required before canvas drags worked (plugin window is
+  modal for GIMP main interaction).
+- Drew rocket via background KWin drags on GIMP main: red `#e02020` size 80/40/20
+  brush body, nose cone, fins; white `#ffffff` + light blue `#6ec6ff` porthole
+  brush dabs; orange `#ff8c00` + yellow `#ffe066` flame strokes. Final screenshot
+  `/tmp/opencode/rocket-final.png` (GIMP remains open unsaved, inactive).
+- Focus leak observed: opening GIMP Python Console mapped a new GIMP plugin
+  window, which activated GIMP at some point during the task (no temporary
+  no-focus rule this time). Restored the user's active Brave Origin YouTube
+  window with `bring_to_front`; verified active is Brave, GIMP inactive, and
+  pinned cursor overlay hidden again (`overlay alpha bbox None`). Future
+  background GIMP work should pre-create the temporary `acceptfocus=false` rule
+  or avoid spawning plugin dialogs.
