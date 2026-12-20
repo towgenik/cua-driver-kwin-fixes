@@ -1,10 +1,44 @@
 # Runtime decision, capture gate, and local tracking
 
-Cua Driver includes an in-daemon runtime layer for dynamic UIs and games. It is
-not a chat LLM: OpenCode Go System One / OpenAI Decisions models answer typed
-`choice`, `score`, `noul`/`predicate`, and `box` questions over fresh screen
-captures, and a local CPU patch tracker handles per-frame motion after one
-detect call. No generative text model runs inside `cua-driver`.
+Cua Driver includes an in-daemon visual decision layer. OpenCode Go System One /
+OpenAI Decisions models answer typed `choice`, `score`, `noul`/`predicate`, and
+`box` questions over a fresh screen capture and return compact JSON — no
+screenshot enters the main agent's context. Prefer `decide` over loading a
+screenshot whenever you only need an answer, a yes/no check, or a target
+coordinate; use `auto_click` to locate and click a target in a known window.
+A local CPU patch tracker handles per-frame motion after one detect call. No
+generative text model runs inside `cua-driver`.
+
+## Quick start: ask the screen
+
+`decide` auto-captures the desktop when no image is given (or when a visual
+shorthand is used), so one call replaces capture + screenshot + reasoning:
+
+```bash
+# Locate a target (box + paired presence; returns boxes.target.source_box)
+cua-driver call decide '{"session":"run-1","target":"green Export button"}'
+
+# Ask a question with options (choice)
+cua-driver call decide '{"session":"run-1","ask":"Which option opens Settings?","choices":{"A":"Preferences","B":"Advanced","C":"Help"}}'
+
+# Yes/no probability or urgency score
+cua-driver call decide '{"session":"run-1","present":"Is a confirmation dialog open?"}'
+```
+
+- `target` → `box` question `target` (+ automatic `target_present` noul);
+  read `boxes.target.present` then use `boxes.target.source_box` (original
+  capture fractions) for clicks/tracking.
+- `ask` + `choices` (object `{value: description}` or array of strings) →
+  `choice` question `answer`; `ask` alone → `noul` question `answer`.
+- `present` → `noul` question `present`.
+- Optional `region:{x,y,width,height}` restricts the automatic capture;
+  `text_only:true` or supplying `state` text without an image keeps a
+  text-only call. Full `questions` maps still work and may be combined with
+  shorthands (ids must not collide).
+- Why not a screenshot: `decide` returns ~hundreds of bytes of typed JSON and
+  keeps the image inside the daemon (≈0.35–0.45 s, ≈7–10e-6 list cost for
+  `jev-1.16`), while a screenshot sends a full PNG to the main model and costs
+  far more tokens/latency for the same answer.
 
 ## Prerequisites and platform support
 
@@ -51,21 +85,22 @@ Allowlisted models (exact, case-sensitive ids):
 
 | Model | Allowlisted endpoints | Box | Live benchmark accuracy | P50 text / PNG / JPEG | Overall P50 / P95 | Avg cost/call |
 | --- | --- | --- | --- | --- | --- | --- |
-| `jev-1.14` (**default**) | System One + Decisions | **only native System One** | 100% (58/58 System One, 44/44 Decisions) | 368–372 / 515–544 / 661–686 ms | 520–540 / 860–1005 ms | ~$68–71e-6 |
+| `jev-1.16` (**default**) | System One + Decisions | **native System One only** (HTTP 400 on Decisions) | 100% (live 2026-12-20: schema identical to 1.14; box+noul, choice, score, noul; inline+assets images on both endpoints) | ~365 text / ~357–369 image+box / ~385 Decisions ms median | ~0.4–0.9 s | ~$8e-6 text, ~$17e-6 image+box (**~half of 1.14**) |
+| `jev-1.14` (legacy) | System One + Decisions | **native System One only** | 100% (58/58 System One, 44/44 Decisions) | 368–372 / 515–544 / 661–686 ms | 520–540 / 860–1005 ms | ~$68–71e-6 |
 | `gemini-decision-1` | System One + Decisions | no (HTTP 400; rejected locally) | 100% (44/44 System One, 44/44 Decisions) | 495–532 / 776–984 / 912–1292 ms | 778–978 / 1094–1616 ms | ~$96–97e-6 |
 | `gemini-decision-2` | System One + Decisions | no (HTTP 400; rejected locally) | 100% (44/44 System One, 44/44 Decisions) | 423–432 / 928–1091 / 1025–1200 ms | 840–1032 / 1462–1657 ms | ~$95e-6 |
 | `gpt-6-luna-decision` | System One + Decisions | no (HTTP 400; rejected locally) | 100% (44/44 System One, 44/44 Decisions) | 556–564 / 716–752 / 762–779 ms | 712–722 / 1261–1281 ms | ~$65e-6 |
 
-Benchmark evidence (2026-12-19): **366/366 calls succeeded, 100% accuracy**
-across choice, score, noul and Jev box questions; no non-200 responses. Box was
-tested only on `jev-1.14` native System One: **14/14** paired presence checks
-correct, **14/14** valid boxes (**8/8** present-and-valid and **6/6** absent-correct), mean IoU **0.787**, mean center error **4.4 px**; all other
-model/endpoint box probes returned HTTP 400. `jev-1.14` is the default because
-it is the only box-capable model, has the best image tail latency among image
-models, and is near the cheapest. `gpt-6-luna-decision` is the best box-less
-alternative and has the lowest average cost (~$65e-6). All four models scored
-100% on this objective set, so accuracy did not separate them; the choice is
-driven by box capability, latency, and cost.
+Benchmark evidence: the 2026-12-19 run passed **366/366 calls at 100% accuracy**
+across choice, score, noul and box questions; box on `jev-1.14` native System
+One scored **14/14** paired presence checks, **14/14** valid boxes, mean IoU
+**0.787**. The 2026-12-20 `jev-1.16` probe confirmed the same response schema
+on both endpoints, box+noul on System One (`present 0.98`, valid box),
+inline image and `assets` image input, HTTP 400 for box on Decisions, ~369 ms
+SystemOne / ~385 ms Decisions median for image+box+choice, and roughly half
+the list cost. `jev-1.16` is the default; `jev-1.14` stays allowlisted for
+compatibility. Both are box-capable on native System One only; all other
+models reject box (`HTTP 400` / `decision_unsupported_capability`).
 
 Switch per call with `"model"` and `"endpoint":"systemone"|"openai_decisions"`.
 `endpoint:"auto"` (default) selects native System One for box requests and the
@@ -76,7 +111,7 @@ configured default endpoint (`systemone` unless overridden) otherwise.
 ```json
 {
   "session": "run-1",
-  "model": "jev-1.14",
+  "model": "jev-1.16",
   "endpoint": "auto",
   "state": "Optional text, JSON object/array, or description of the state.",
   "questions": {
@@ -112,9 +147,9 @@ configured default endpoint (`systemone` unless overridden) otherwise.
   - `score` — `criteria` is an ordered array of level strings; response score
     is a finite non-negative number.
   - `box` — requires non-empty `instructions`; supported **only** for
-    `model:"jev-1.14"` with `endpoint:"systemone"` (or `auto`). `decide` returns
-    `decision_unsupported_capability` before the network for any other
-    model/endpoint.
+    `model:"jev-1.16"` (default) or `"jev-1.14"` with `endpoint:"systemone"`
+    (or `auto`). `decide` returns `decision_unsupported_capability` before the
+    network for any other model/endpoint.
 - **Box + presence pairing:** every `box` question automatically adds a
   companion `<id>_present` question in the same parallel request (`noul` on
   System One; library-level Decisions requests use `predicate`). Read
@@ -154,7 +189,7 @@ configured default endpoint (`systemone` unless overridden) otherwise.
 - **Response:** `ok`, `endpoint`, `requested_model`, `model`, `provider`, `id`,
   `status`, `latency_ms`, `answers` (raw provider shape), `canonical_answers`,
   `extracted` (typed values for noul/choice/score), `boxes` (presence-gated
-  interpretation + `source_box`), `usage`, `prepared_images`,
+  interpretation + `source_box`), `usage`, `prepared_images`, `auto_captured`,
   `box_noul_pairs`, `presence_threshold`.
 - **`action:"models"`:** returns allowlisted models present in the live Go
   catalog (`GET /inference/go/v1/models`) and `configured_default`. Results are
@@ -315,11 +350,17 @@ model?, route?, dry_run?, timeout_ms?})` routes cheapest reliable path first:
 2. explicit browser DOM `browser_ref` + `target_id` + `tab_id` (all required
    together) → `browser_click`;
 3. AT-SPI tree lookup on the resolved window (`get_window_state` with
-   `tree_format:"elements"`, role/name/text/target filter, `nth` default 0);
-   degraded/incomplete trees are refused for action rather than trusted;
+   `tree_format:"elements"`, query from name/text/target, `nth` default 0);
+   degraded/incomplete trees are refused for action rather than trusted and
+   remembered for 60 s per session+window, so the next `auto_click(route:"auto")`
+   skips the walk (`cached_degraded_tree`) and goes straight to vision;
 4. only if no handle matched: one raw-capture `decide` box+noul call on the
    optional `region`; acts only when companion presence is true, using
-   `source_box` and capture-origin metadata to compute the click point.
+   `source_box` and capture-origin metadata to compute the click point. The
+   model defaults to a box-capable one (`jev-1.16`) even if the configured
+   default is box-less. When the window is known, the click is sent as a
+   window-targeted desktop-frame click, so on KWin it uses the protocol-3
+   helper's background pointer path instead of the user's real pointer.
 
 `route` is validated: `auto` (default), `accessibility`, `browser`, or `visual`.
 `route:"accessibility"`/`"browser"` disable visual fallback and fail with
@@ -412,10 +453,10 @@ cua-driver call decide '{"action":"models"}'
 cua-driver call decide '{"session":"run-1","state":"The sky is blue.","questions":{"blue":{"type":"noul","instructions":"Is the sky blue?"}}}'
 
 # Live visual question with a fresh raw desktop ROI (no chat LLM)
-cua-driver call decide '{"session":"run-1","model":"jev-1.14","state":"Quiz Parampaa game frame","questions":{"answer":{"type":"choice","instructions":"Which answer button should be clicked?","criteria":{"A":"left button","B":"middle button","C":"right button"}}},"image":{"source":"capture","region":{"x":560,"y":212,"width":800,"height":628}}}'
+cua-driver call decide '{"session":"run-1","state":"Quiz Parampaa game frame","ask":"Which answer button should be clicked?","choices":{"A":"left button","B":"middle button","C":"right button"},"region":{"x":560,"y":212,"width":800,"height":628}}'
 
 # Locate a target with paired presence check
-cua-driver call decide '{"session":"run-1","model":"jev-1.14","questions":{"target":{"type":"box","instructions":"Locate the red scope."}},"image":{"source":"capture","region":{"x":560,"y":212,"width":800,"height":628}}}'
+cua-driver call decide '{"session":"run-1","target":"red scope","region":{"x":560,"y":212,"width":800,"height":628}}'
 
 # Wait for a screen change, then a settled state; attach PNG only when fired
 cua-driver call capture_gate '{"session":"run-1","mode":"change","region":{"x":560,"y":212,"width":800,"height":628},"threshold":0.02,"timeout_ms":5000}'
@@ -451,7 +492,6 @@ cua-driver call auto_click '{"target":"Confirm Probe","app":"zenity","route":"vi
 const roi = {x: 560, y: 212, width: 800, height: 628};
 const shot = await cua.captureGate({region: roi, mode: "frame"});
 const found = await cua.decide({
-  model: "jev-1.14",
   image: {source: "capture_id", capture_id: shot.capture_id},
   questions: {target: {type: "box", instructions: "Locate the moving scope."}},
 });

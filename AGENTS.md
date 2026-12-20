@@ -1,0 +1,233 @@
+# Active work ledger — cua-driver-kwin-fixes
+
+## Current objective (2026-12-19)
+
+Fix all remaining cua-driver failures from the Parampaa fresh clean run report and add a runtime
+System One / Decision model layer backed by OpenCode Go Plus, plus low-latency in-daemon capture,
+capture gating, detect-once local tracking, action streaming, and complete verification/docs.
+
+## Baseline state
+
+- Repo root: `/home/user/src/cua-driver-kwin-fixes`
+- Upstream checkout: `/home/user/src/cua-driver-kwin-fixes/src` (tag
+  `nightly-cua-driver-rs-v0.76.5-nightly.20261216.49717383645`, patch applied uncommitted)
+- Patched binary built at `target/release/cua-driver` (release `0.76.5-nightly.20261217.4`),
+  installed under `~/.cua-driver/packages/current`, systemd unit `app-ai.cua.driver.service`
+- Upstream tag: `git -C src rev-parse HEAD` = `65c84a97cd518173aab66e9f4b4189cd1a353f92`
+- Existing patch: `cua-driver-fixes.patch`; reports: `docs/fix-report.md`,
+  `docs/fix-report-fresh-run-2026-12-17.md`
+- Provider key (never print/log/commit): `kwallet-query kdewallet -r opencode-key-computer-use`
+- OpenCode Go allowlisted endpoints: `/inference/go/systemone/v1/systemone`,
+  `/inference/go/openai/v1/decisions`, `/inference/go/v1/models`
+- Allowlisted decision models: `jev-1.14`, `gemini-decision-1`, `gemini-decision-2`,
+  `gpt-6-luna-decision`
+- OpenCode Go API base: `https://opencode.ai`
+
+## Required bug fixes / features
+
+1. MCP proxy schema compatibility for `key_down` (no stale-proxy rejection)
+2. Persistent-session/in-daemon low-latency capture + dispatch (no per-action subprocess)
+3. `run_script` script-size and JS memory caps (large precompute arrays)
+4. Ended-session capture handling (clear failure or auto-isolation, no silent `session_ended`)
+5. Window chrome 52 px offset, desktop/window-local coordinate frames, crossed cursor/aim markers,
+   Ruffle scope only moving on real drags, thin-stroke/small-target hit precision
+6. Capture gate + frame ring + detect-once local CPU tracker (TrackerNano-style), velocity lead,
+   score threshold, lost-target recovery, no TrackerVit bug path
+7. Safe action batching/streaming; non-vision paths routed first
+8. OpenCode Go System One/Decisions integration (both endpoints supported, allowlist enforced,
+   key runtime-only, image prep, box paired with noul, 4-model benchmark, per-action/config model)
+9. Evaluate cua-s1-forms / cua-s1-nano-0.1 empirically (integrate only if real value)
+10. Full build/tests/live verification + production usage documentation
+
+## Progress update (2026-12-19 ~01:45)
+
+- Adversarial QA subagents reviewed decision client, runtime tools/gate/tracker/stream, docs/contracts. Fixed high-severity findings:
+  - `auto_click` target string no longer rejected as typed action target (`action_target.rs`); regression test added.
+  - `auto_click` AT-SPI uses `tree_format:"elements"`, filters degraded/incomplete trees, validates route/browser handles/window filters, uses public session label for nested registry calls; visual fallback maps padded `source_box` via capture metadata.
+  - `decide`: validates action/model/endpoint/questions/capability/images before KWallet/network; typed answer extraction fails closed on missing/wrong/refused/out-of-criteria answers; choice checked against criteria; `source_box` returned; image prep records source/content rect; PNG eXIf orientation handled; KWallet loaders no longer public; `from_process_config` reads `decision_model/endpoint/timeout_ms/connect_timeout_ms` config.json with env override.
+  - `stream_actions`: strict gate/step/observe validation, unknown/reserved fields rejected, session pinned/mismatch rejected before execution, public session labels forwarded to nested tools, `isError:true` on failure/timeout/gate failure.
+  - `track`: session-scoped ids, origin/dimension validation on update, out-of-frame click refusal, predict returns desktop coords/frame metadata, default 80ms lead for predict, held/frozen frames settle Coasting and refuse click, Python frozen frames bounded to lost/requery, query settlement/concurrency/cancellation-safe worker IO, auto-discovers persistent venv/models.
+  - `capture_gate`: schema defaults/limits aligned; compact freshness output; image metadata only attached on fired; strict FrameRing memory bound/global ring cap; per-session ring cleared on session end; RawFrame Debug compact + crop validation.
+  - Authorization: new tools active under `private_observation`, `track`/`stream_actions`/`auto_click` R2, `track`/`auto_click` capabilities expanded, origin-bypass list includes composable tools, canonical vocabulary includes input.batch/input.script.
+  - Guide `decision` topic now includes Tool index + Runtime limits; docs rewritten (`Skills/cua-driver/DECISION.md`, mirrored `docs/runtime-decision-layer.md`), README/RUNTIME/LINUX/SKILL/README skill/WORKFLOW updated, old fix-report banner added.
+- Installed persistent TrackerNano runtime at `~/.local/share/cua-driver/tracker/{venv,models}` (copied cv2 5.1.0 venv + two NanoTrack ONNX files); auto-discovered by daemon.
+- Core lib tests passed after fixes (1739 passed; 2 ignored); guide/contract integration tests passing. Platform-linux had one timing flake (`overlay::tests::unreported_arrival_releases_the_waiter_after_the_cap`, unrelated) to rerun.
+- Release build #3 in progress; release `.4` currently staged/active from earlier source snapshot (needs restage after build).
+- Remaining: finish build, stage/restart daemon, live verify MCP new/old proxy, decide all models/endpoints + box+noul, capture_gate compact/stable/image, track NumPy/TrackerNano + moving target click, stream_actions success/fail, auto_click accessibility+visual, coordinates, run_script helpers/caps, session-ended errors; run remaining tests; regenerate `cua-driver-fixes.patch` including untracked files; sync installed skills; update AGENTS/commit if desired; final response with docs/table/examples.
+
+## Subagents
+
+| Task | Session | Model | Status |
+| --- | --- | --- | --- |
+| OpenCode Go decision API benchmark | ses_d75dc7679ffeWH5HCvMSVhRhAm | deepseek-v4.1-flash | running |
+| Freefall/CUA/OpenCV/cua-s1 reference study | ses_d75dc7670ffec1bBP2YZhP6v75 | deepseek-v4.1-flash | done: gate constants, TrackerNano score caveat, freshness rules |
+| MCP key_down schema root cause | ses_d75dc7667ffeiNJBrRPVXSDbTS | deepseek-v4.1-flash | done: old pooled proxy + strict equality; added daemon legacy schema negotiation + dynamic validation |
+| session_ended capture root cause | ses_d75dc7663ffetRip3dVaw2bEq1 | deepseek-v4.1-flash | done: explicit ended label refusal; SdkAdapter mirror poisoning; nested code loss; CLI stderr/hint |
+| run_script caps root cause | ses_d75dc765fffeNo6RtMv7q5xhT | deepseek-v4.1-flash | done: measured exact caps; raised 16MiB/256MiB + result cap + concurrency gate + operator config; HTTP 64MiB |
+| coordinate/chrome/drag/hit bugs | ses_d75dc765bffeLxjEka3k8Nd5mm | deepseek-v4.1-flash | running |
+| latency/non-vision/capture-gate design | ses_d75dc763fffe4vj0CDCKEMQc1P | deepseek-v4.1-flash | done: CLI spawn 23ms; MCP RPC ~2ms; single desktop click ~750ms due cursor glide wait; KWin CaptureArea 10.7ms vs workspace 21ms; run_script captureRegion 72-94ms; non-vision routes inventory |
+| local tracker evaluation | ses_d75dc763affeuBVwFkSXkKKe56 | deepseek-v4.1-flash | done: TrackerNano 5.1 via configured venv + NCC gate; raw score not loss detector; pure-Rust/numpy fallback needed; lead <80ms; wrapper 7-8ms |
+| cua-s1 forms/nano evaluation | ses_d75dc75f3ffe1Es6inCAOByzFG | deepseek-v4.1-flash | done: both work live on CPU but add no value for UI/games (no bbox/goal conditioning; held-out 0); cleanly exclude |
+| Pace report + repo audit | ses_d75dc75efffedVPhMzUVWzjgVf | subq-savant-1.4-free | done: all 16 Pace report items fixed (156 tests OK); repo gaps: DesktopStateOutput JPEG schema, chrome inset metadata, docs hold_ms/version stale |
+| OpenCode MCP integration audit | ses_d75dc75ebffen3o0angcNPY9mn | deepseek-v4.1-flash | done: pooled proxy staleness root cause; binary .4 matches; restart OpenCode after upgrades; add DECISION.md skill + registration |
+| Implement capture gate/tracker/stream core | ses_d75d2143affeLWQ12EmUFmGSaw | deepseek-v4.1-flash | running (gate.rs/stream.rs in progress) |
+| Implement System One client module | ses_d75d21423ffebIYdgHPkEMvKzP | deepseek-v4.1-flash | running |
+
+## Implementation progress
+
+- MCP proxy schema compatibility: `mcp_result.rs` now accepts newer daemon schemas (validates against daemon schema instead of compiled snapshot), proxy tests updated.
+- Raw in-daemon capture seam: `cua-driver-core/src/raw_capture.rs` + `platform-linux/src/raw_capture_provider.rs`; KWin ScreenShot2 raw RGBA path (no PNG encode/decode), fallback PNG; `run_script` capture_region uses fast raw path.
+- Verified compilation of cua-driver-core, platform-linux, cua-driver (features portal-input,portal-capture).
+- MCP daemon legacy negotiation (`include_output_schema` list arg, strips schemas for old proxies) implemented in daemon.rs/proxy.rs/sdk/serve.rs.
+- `run_script` limits raised: 16 MiB source, 256 MiB default heap (64MiB..1GiB config env), 16 MiB result cap, max_concurrent 2 gate, MCP HTTP body 64 MiB, CLI bounded read; explicit nested refusal code/hint propagation.
+- Session explicit errors: `session_ended` structured reason/can_restart/session, correct hints for ending/cleanup, SdkAdapter mirror poisoning fixed, daemon early guard annotated, CLI stderr diagnostic + screenshot warning.
+- Raw capture: KWin CaptureArea region-only path + raw provider; captureRegion passes explicit region down; desktop click arrival wait now opt-in (`wait_for_cursor`), direct clicks no longer pay ~620ms glide block.
+- Contract `DesktopStateOutput.screenshot_mime_type` schema now enum PNG/JPEG.
+
+## Final verification (2026-12-19 ~02:05)
+
+- Release build #3 finished (8m17s), staged and daemon restarted; daemon exe sha256 `e8d441f1...` matches `target/release/cua-driver`. Installed skills pack synced.
+- Tests: core lib 1739 passed / 0 failed (2 pre-existing ignored); contract_parity + get_guide_tool pass; cua-driver get_guide_mcp_test 3 pass; platform-linux 1245 pass / 19 pre-existing ignored under X11 env (the one Wayland-env-dependent overlay cap test passes under X11 env; Wayland branch uses a shorter pre-existing arrival budget).
+- Real sidecar tests pass with both persistent OpenCV/NumPy venv (`TrackerNano`) and `/usr/bin/python3` fallback.
+- Live: capture_gate frame/stable/timeout compact JSON (929 bytes frame), include_image metadata only when fired; decide all 4 models both endpoints text pass, box+noul live with `source_box`, config.json model/endpoint override works, decisions box and bad model/action rejected; auto_click accessibility closed zenity, visual fallback located and closed second zenity, invalid route rejected; tracker ping backend=nano model_ready=true, moving target TrackerNano tracked with lead click inside 64px target, blank frames coast/low_score refused, wrong origin rejected, session isolation verified, frozen held click checks unit-tested; stream_actions success/step-failure isError true/session mismatch refused; run_script 900KB source accepted, 3M array precompute accepted (old 32MiB cap exceeded), captureGate/decide capture_id/track ping/streamActions/uniqueSession helpers pass; old session label yields structured session_ended reason/can_restart/session + CLI stderr; raw MCP new+old `.3` proxy tools/list/key_down key_up pass, resources/templates/list returns JSON error without exiting.
+- Patch regenerated (`cua-driver-fixes.patch`, 1,002,419 bytes, reverse-check OK), includes all 84 changed/new upstream source files. Root commit pending.
+
+## Next steps
+
+- None required; final response.
+
+## Parampaa fast clean PB verification (2026-12-19 03:08 local / 2026-12-18T20:08Z)
+
+- New valid clean PB: `6:49.31` (409.310 s), run `9eb51926e3c4`, 100/100 splits, 0 missed, `valid_pb=True`; old PB `22:57.292` (`57515c13c0f0`) beaten by `16:07.982` (-70.3%).
+- Archive: `/home/user/Applications/parampaa/runs/attempts/20261218T200801Z-fast-clean-20261219/` incl. 614 MB raw recording, runs.json, exports (`personal-best.lss` hash verified by `clean_run.py verify` -> PASS).
+- Key splits: L38 7.639 s, L47 7.872 s, L72 6.377 s, L76 1.909 s, L85 15.782 s (old 379.978 s; all 3 stages verified first attempt by `l85_auto.js`), L93 5.157 s, L96 4.432 s, L99 1.626 s, L100 3.057 s.
+- Report: `docs/parampaa-fast-clean-run-2026-12-19.md`.
+- L85 web answer lookup done via Brave Origin + cua-driver (user requested); link not opened after run per user instruction. Earlier void run `e49c96993137` archived at `20261218T195506Z-fast-l85-reset`; failed L72 attempt `362875b606f3` archived at `20261218T193624Z-fast-l72-fail`.
+
+## OBS screenshare auto-accept fix (2026-12-19 03:35 local)
+
+- Root cause: OBS KDE ScreenCast portal restore token had old app_id (`org.kde.konsole`) and old output uniqueId (`0x1080`); OpenCode clean_run scope resolves as `ai.opencode.desktop` and current single output is `0x0`, so KDE portal showed the Screen Sharing dialog and OBS captured black video (real audio only).
+- Fix: new token `ParampaaFastObsAuto001` in `~/.config/obs-studio/basic/scenes/Untitled.json`; PermissionStore `screencast` entry pre-seeded for `ai.opencode.desktop`, `org.kde.konsole`, `com.obsproject.Studio`, `""` with KDE RestoreData selecting current primary output `0x0`.
+- Helper `~/Applications/parampaa/agent/scripts/obs_portal_autogrant.py` recomputes primary output via `kscreen-doctor -j` and re-seeds entry; `agent/clean_run.py start` invokes it before OBS launch.
+- Verified standalone OBS (same OpenCode scope): portal log shows asking→selected in 16 ms without dialog, PipeWire stream `streaming`, recorded frame non-black (real desktop, 1920×1080, mean ≈196/202/201). Test recording removed. `clean_run.py preflight` and py_compile pass.
+
+## Second fast clean PB (2026-12-19 08:55 local)
+
+- New valid clean PB `6:47.92` (407.921 s), run `e8f7e63b3f3c`, 100/100 splits, 0 missed, completed; beats 6:49.31 by 1.389 s. Verify PASS.
+- Archive `/home/user/Applications/parampaa/runs/attempts/20261219T015458Z-fast-clean-20261219b/` (857 MB raw real video+audio; non-black t=5/120/300/405 s verified). Key splits L38 7.626, L47 8.082, L72 6.418, L85 15.702, L93 5.134, L96 4.389.
+- Fast scripts now persisted in Parampaa tree (`agent/scripts/{l38_raw,l47_fast,l72_fast,l85_auto}.js`, `agent/run_levels/{run_after_l47_fast,run_full_fast}.sh`) after `/tmp/opencode` cleanup removed old copies.
+- OBS autogrant bugfix: GVariant payload must use `[byte 0x..]` (array of y), not `[0x..]` (array of i); previous entry was consumed then rejected, reopening dialog. Verified auto-accept (8 ms) and real OBS video in this run.
+
+## Compact proof video for 6:47.92 PB (2026-12-19 08:58 local)
+
+- Compressed `raw-fast-clean-20261219b-20261219T015458Z.mp4` (857 MB, 576 s, real 1920×1080 video) to `runs/attempts/20261219T015458Z-fast-clean-20261219b/proof-fast-clean-20261219b-4x.mp4`: 7,915,961 bytes (7.55 MiB, under 20 MB), 1280×720 H.264 30 fps, 4× speed (144.0 s), AAC stereo 48 kHz, faststart; full decode PASS.
+- Caveat: raw OBS audio track itself is digital silence (OBS captured `bluez_output.08_FF_44_4C_48_5E`/easyeffects monitor, mean -91 dB); encoder preserves silent AAC track.
+
+## KWin background input, Jev 1.16, visual fallback, and false-positive fixes (2026-12-20)
+
+### Objective
+
+Fix the six reported KWin computer-use problems: foreground-only input, no
+widget-tree fallback, agents avoiding Jev/image decisions, old `jev-1.14`,
+no multi-input (always taking the real mouse), and false-positive click/drag
+success. Working release: `0.76.5-nightly.20261220.1`.
+
+### Changes
+
+- **KWin helper protocol 3** (`kwin-target-helper/kwin_target_helper.cpp`,
+  plugin id `cua_kwin_target_helper_p3`): background per-window input streams
+  post `wl_pointer`/`wl_keyboard` events directly to the target client's
+  existing resources on KWin's main thread (no activation, no real pointer or
+  seat changes; native Wayland + Xwayland; transient/popup surfaces resolved by
+  hit-test), one independent stream per client (second stream to same client
+  refused `client_stream_conflict`), plus `GetWindowActivity` (surface commits,
+  geometry/caption changes), `GetKeymap`, and stream cleanup on
+  CloseStream/disconnect/effect unload. `build-local.sh` no-root build script;
+  `cua-driver kwin-capture on` now targets p3 and clears the legacy key.
+- **Driver background paths** (`wayland/kwin_input.rs`, `tools/{click,drag,
+  scroll,type_text,press_key,hotkey,parallel_mouse_drag}.rs`,
+  `double_click`/`right_click` delegate to ClickTool): background click
+  (button/count/modifiers), drag (path/single), scroll, type_text (KWin XKB
+  keymap planning), press_key/hotkey, and `parallel_mouse_drag` concurrent
+  streams across different clients; all return `path:"kwin_target"`,
+  `delivery_mode:"background"`, `observed_change` + `observation`.
+- **Action verification + retry guard** (`cua-driver-core/src/action_repeat.rs`,
+  contract `ActionObservation`/`ActionRepeat` on `ActionResult`,
+  `from_legacy` projection): no repaint/window change after an action becomes
+  `suspected_noop` + `observed_change:false`; second identical unconfirmed
+  action sets `repeat.retry_blocked:true`; third is refused before input with
+  `repeated_unconfirmed_action` (fresh read resets; batch/script steps exempt).
+  `auto_click` propagates nested click no-effect as `action_no_observed_effect`
+  instead of outer `ok:true`.
+- **Jev 1.16 + one-call decide** (`decision/`, `agent_tools.rs`): allowlist
+  adds `jev-1.16` as default and box-capable alongside `jev-1.14`; live probe:
+  both endpoints same schema, box+noul on System One, HTTP 400 box on
+  Decisions, ~369 ms SystemOne / ~385 ms Decisions image+box median, ~half
+  list cost. `decide` auto-captures desktop when no image and visual shorthand
+  or no state, supports `target`, `present`, `ask`+`choices`, `region`,
+  `text_only`, returns `auto_captured`.
+- **Widget-tree fallback / agent steering**: `get_window_state` prints degraded
+  header for every unusable tree and emits `widget_tree`, `fallback_tools:
+  ["auto_click","decide"]`, `escalation` naming auto_click/decide;
+  `get_desktop_state` footer and `get_accessibility_tree` footer mention
+  decide/auto_click; `auto_click` caches degraded windows 60 s
+  (`cached_degraded_tree`), queries with `target`, forces box-capable model
+  (`jev-1.16` when configured default is box-less), and clicks visual targets
+  via window-targeted desktop frame (KWin background). MCP initialize
+  instructions, guide decision topic (Quick start included, 17.6 KB), skills
+  `SKILL/WORKFLOW/LINUX/RUNTIME/DECISION/README`, and `docs/runtime-decision-layer.md`
+  updated and synced to `~/.cua-driver/skills/cua-driver`.
+- Also fixed stale libei test expectations for `approach_pixel` two-frame motion
+  and added `vulkan-headers` (needed to compile helper against KWin surface
+  headers).
+
+### Subagents (2026-12-20)
+
+| Task | Session | Status |
+| --- | --- | --- |
+| KWin input injection capability audit | ses_d6d91d1c9ffeYIiydy4lT5J9YJ | done: direct wl_pointer/wl_keyboard resources + per-client streams recommended; popup/Xwayland caveats |
+| Input action verification audit | ses_d6d91d1b3ffeAJmUVh8goyRMDv | done: false-positive root causes, observation/retry design |
+| Decision/Jev usage audit | ses_d6d91d1b3ffd1n4g67hb5Fq1PN | done: jev-1.16 live probe (both endpoints, box+noul, half cost), auto-capture shorthand design, empty-tree gaps |
+| KWin script/helper loading audit | ses_d6d91d1adffeHKoSkueRorkbHv | done: QML scripts load live via D-Bus unload/reconfigure; QPluginLoader pins loaded .so, fresh plugin id avoids KWin restart |
+| Live KWin behavior probe | ses_d6d91d189ffe02CQnURQN6OBiX | done: reproduced foreground-only, refusals, false-positive drag/click, empty tree, jev-1.14 rejection |
+
+### Verification
+
+- Core lib tests: 1744 passed / 0 failed / 2 ignored; contract 86 passed;
+  platform-linux 1312 passed / 1 pre-existing timing flake
+  (`overlay::tests::unreported_arrival_releases_the_waiter_after_the_cap`,
+  passes under X11 env), 19 ignored.
+- Live helper/driver: background click on inactive/covered PROBE-V3 changed
+  button count 3→4 with active window staying PROBE-MORE, `observed_change:true`
+  (11 ms); background click/type/drag/scroll/hotkey/backspace all landed in
+  target apps (commits observed, scroll 50.5→101.0); popup menu transient
+  clicked Item One; Xwayland xmessage OK clicked (closed); parallel_mouse_drag
+  two clients concurrent drag motions at same timestamps; same-client parallel
+  drag refused with `client_stream_conflict` and 1/2 delivered; no-op click
+  gave `suspected_noop`/`observed_change:false`, second retry_blocked:true,
+  third refused `repeated_unconfirmed_action`; degraded xmessage
+  `get_window_state` text/fields list auto_click/decide; `auto_click` dry-run
+  attempted degraded_tree + vision_decision, second call
+  cached_degraded_tree + vision_decision, live call closed xmessage.
+- `decide` live: `models` includes jev-1.16(default), jev-1.14 and others;
+  `ask`+`choices` auto-captured selected gray; `target` auto-captured returned
+  present 0.97 + source_box; `present` 0.95; text_only state returned 0.97 at
+  346 ms; gemini-decision-1 text pass; gemini-decision-1 target rejected
+  decision_unsupported_capability; jev-1.14 region target auto-captured pass.
+- Final rebuild verification: `auto_click` on xmessage after cached degraded
+  tree used vision decision, background KWin click closed the window, and
+  `click_result` reported `observed_change:true` with detail "the target window
+  closed after the input" (auto_click ok:true only after real effect); KWin
+  helper `kwin-capture off` then `on` unloaded/reloaded p3 protocol 3 cleanly;
+  core lib tests 1744 passed / 0 failed; kwin_input unit tests passed; guide
+  decision topic 16.6 KB with Quick start; installed skills synced;
+  `cua-driver-fixes.patch` regenerated (1,217,595 bytes, 97 files, reverse
+  check OK).
+- MCP old `.3` proxy against new daemon: initialize/tools/list/get_window_state/
+  click accepted, structured ActionResult carried observed_change true.
+- Note: Gemini MCP bridge accepted asks but returned `state:"generating"` and
+  then `timed_out` with no answer for three jobs (`gj_b01176834b6fbaca21b0`,
+  `gj_5b0501120912d6da2c52`, `gj_f0b6ab90784b23c81d8b`) and `stream_stall` for
+  a fourth (`gj_c4295bfe61da57103596`); bridge health reported connected, queue
+  0. No Gemini advice could be collected; all design choices were verified
+  locally against KWin headers/source and live behavior.
