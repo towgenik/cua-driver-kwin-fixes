@@ -85,22 +85,19 @@ Allowlisted models (exact, case-sensitive ids):
 
 | Model | Allowlisted endpoints | Box | Live benchmark accuracy | P50 text / PNG / JPEG | Overall P50 / P95 | Avg cost/call |
 | --- | --- | --- | --- | --- | --- | --- |
-| `jev-1.16` (**default**) | System One + Decisions | **native System One only** (HTTP 400 on Decisions) | 100% (live 2026-12-20: schema identical to 1.14; box+noul, choice, score, noul; inline+assets images on both endpoints) | ~365 text / ~357–369 image+box / ~385 Decisions ms median | ~0.4–0.9 s | ~$8e-6 text, ~$17e-6 image+box (**~half of 1.14**) |
-| `jev-1.14` (legacy) | System One + Decisions | **native System One only** | 100% (58/58 System One, 44/44 Decisions) | 368–372 / 515–544 / 661–686 ms | 520–540 / 860–1005 ms | ~$68–71e-6 |
+| `jev-1.16` (**default, LTS**) | System One + Decisions | **native System One only** (HTTP 400 on Decisions) | 100% (live 2026-12-20: box+noul, choice, score, noul; inline+assets images on both endpoints) | ~365 text / ~357–369 image+box / ~385 Decisions ms median | ~0.4–0.9 s | ~$8e-6 text, ~$17e-6 image+box |
 | `gemini-decision-1` | System One + Decisions | no (HTTP 400; rejected locally) | 100% (44/44 System One, 44/44 Decisions) | 495–532 / 776–984 / 912–1292 ms | 778–978 / 1094–1616 ms | ~$96–97e-6 |
 | `gemini-decision-2` | System One + Decisions | no (HTTP 400; rejected locally) | 100% (44/44 System One, 44/44 Decisions) | 423–432 / 928–1091 / 1025–1200 ms | 840–1032 / 1462–1657 ms | ~$95e-6 |
 | `gpt-6-luna-decision` | System One + Decisions | no (HTTP 400; rejected locally) | 100% (44/44 System One, 44/44 Decisions) | 556–564 / 716–752 / 762–779 ms | 712–722 / 1261–1281 ms | ~$65e-6 |
 
-Benchmark evidence: the 2026-12-19 run passed **366/366 calls at 100% accuracy**
-across choice, score, noul and box questions; box on `jev-1.14` native System
-One scored **14/14** paired presence checks, **14/14** valid boxes, mean IoU
-**0.787**. The 2026-12-20 `jev-1.16` probe confirmed the same response schema
-on both endpoints, box+noul on System One (`present 0.98`, valid box),
+Benchmark evidence: the 2026-12-20 `jev-1.16` live probe confirmed identical
+schema on both endpoints, box+noul on System One (`present 0.98`, valid box),
 inline image and `assets` image input, HTTP 400 for box on Decisions, ~369 ms
 SystemOne / ~385 ms Decisions median for image+box+choice, and roughly half
-the list cost. `jev-1.16` is the default; `jev-1.14` stays allowlisted for
-compatibility. Both are box-capable on native System One only; all other
-models reject box (`HTTP 400` / `decision_unsupported_capability`).
+the list cost of the EOL `jev-1.14`. `jev-1.16` is the default, LTS model and
+the only box-capable model on native System One. `jev-1.14` is end-of-life and
+rejected (`decision_model_not_allowed`). Other allowlisted models reject box
+(`HTTP 400` / `decision_unsupported_capability`).
 
 Switch per call with `"model"` and `"endpoint":"systemone"|"openai_decisions"`.
 `endpoint:"auto"` (default) selects native System One for box requests and the
@@ -147,9 +144,9 @@ configured default endpoint (`systemone` unless overridden) otherwise.
   - `score` — `criteria` is an ordered array of level strings; response score
     is a finite non-negative number.
   - `box` — requires non-empty `instructions`; supported **only** for
-    `model:"jev-1.16"` (default) or `"jev-1.14"` with `endpoint:"systemone"`
-    (or `auto`). `decide` returns `decision_unsupported_capability` before the
-    network for any other model/endpoint.
+    `model:"jev-1.16"` (default, LTS) with `endpoint:"systemone"` (or `auto`).
+    `decide` returns `decision_unsupported_capability` before the network for
+    any other model/endpoint.
 - **Box + presence pairing:** every `box` question automatically adds a
   companion `<id>_present` question in the same parallel request (`noul` on
   System One; library-level Decisions requests use `predicate`). Read

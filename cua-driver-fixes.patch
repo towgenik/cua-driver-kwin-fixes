@@ -1247,7 +1247,7 @@ index a4d765b..dc80345 100644
      "EnabledByDefault": false
    },
 diff --git a/libs/cua-driver/rust/Cargo.lock b/libs/cua-driver/rust/Cargo.lock
-index 40089fe..680b2e4 100644
+index 40089fe..393ac35 100644
 --- a/libs/cua-driver/rust/Cargo.lock
 +++ b/libs/cua-driver/rust/Cargo.lock
 @@ -1208,7 +1208,7 @@ dependencies = [
@@ -1255,7 +1255,7 @@ index 40089fe..680b2e4 100644
  [[package]]
  name = "cua-cursor-motion"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.1"
++version = "0.76.5-nightly.20261220.2"
  dependencies = [
   "serde",
   "serde_json",
@@ -1264,7 +1264,7 @@ index 40089fe..680b2e4 100644
  [[package]]
  name = "cua-driver"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.1"
++version = "0.76.5-nightly.20261220.2"
  dependencies = [
   "aes",
   "anyhow",
@@ -1273,7 +1273,7 @@ index 40089fe..680b2e4 100644
  [[package]]
  name = "cua-driver-bindgen"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.1"
++version = "0.76.5-nightly.20261220.2"
  dependencies = [
   "cbindgen",
   "uniffi",
@@ -1282,7 +1282,7 @@ index 40089fe..680b2e4 100644
  [[package]]
  name = "cua-driver-contract"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.1"
++version = "0.76.5-nightly.20261220.2"
  dependencies = [
   "schemars",
   "serde",
@@ -1291,7 +1291,7 @@ index 40089fe..680b2e4 100644
  [[package]]
  name = "cua-driver-core"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.1"
++version = "0.76.5-nightly.20261220.2"
  dependencies = [
   "anyhow",
   "async-trait",
@@ -1308,7 +1308,7 @@ index 40089fe..680b2e4 100644
  [[package]]
  name = "cua-driver-e2e"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.1"
++version = "0.76.5-nightly.20261220.2"
  dependencies = [
   "base64",
   "core-foundation",
@@ -1317,7 +1317,7 @@ index 40089fe..680b2e4 100644
  [[package]]
  name = "cua-driver-sdk"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.1"
++version = "0.76.5-nightly.20261220.2"
  dependencies = [
   "async-trait",
   "core-foundation",
@@ -1326,7 +1326,7 @@ index 40089fe..680b2e4 100644
  [[package]]
  name = "cua-driver-testkit"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.1"
++version = "0.76.5-nightly.20261220.2"
  dependencies = [
   "arbitrary",
   "async-trait",
@@ -1335,7 +1335,7 @@ index 40089fe..680b2e4 100644
  [[package]]
  name = "cua-driver-uia"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.1"
++version = "0.76.5-nightly.20261220.2"
  dependencies = [
   "anyhow",
   "cua-driver-core",
@@ -1344,7 +1344,7 @@ index 40089fe..680b2e4 100644
  [[package]]
  name = "cursor-overlay"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.1"
++version = "0.76.5-nightly.20261220.2"
  dependencies = [
   "anyhow",
   "cua-cursor-motion",
@@ -1353,7 +1353,7 @@ index 40089fe..680b2e4 100644
  [[package]]
  name = "cursor-theme-cli"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.1"
++version = "0.76.5-nightly.20261220.2"
  dependencies = [
   "anyhow",
   "cursor-overlay",
@@ -1362,7 +1362,7 @@ index 40089fe..680b2e4 100644
  [[package]]
  name = "platform-linux"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.1"
++version = "0.76.5-nightly.20261220.2"
  dependencies = [
   "anyhow",
   "ashpd",
@@ -1371,7 +1371,7 @@ index 40089fe..680b2e4 100644
  [[package]]
  name = "platform-macos"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.1"
++version = "0.76.5-nightly.20261220.2"
  dependencies = [
   "anyhow",
   "async-trait",
@@ -1380,12 +1380,12 @@ index 40089fe..680b2e4 100644
  [[package]]
  name = "platform-windows"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.1"
++version = "0.76.5-nightly.20261220.2"
  dependencies = [
   "anyhow",
   "async-trait",
 diff --git a/libs/cua-driver/rust/Cargo.toml b/libs/cua-driver/rust/Cargo.toml
-index 69bc97a..8e90ec6 100644
+index 69bc97a..743f5ac 100644
 --- a/libs/cua-driver/rust/Cargo.toml
 +++ b/libs/cua-driver/rust/Cargo.toml
 @@ -19,7 +19,7 @@ members = [
@@ -1393,16 +1393,16 @@ index 69bc97a..8e90ec6 100644
  
  [workspace.package]
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.1"
++version = "0.76.5-nightly.20261220.2"
  edition = "2021"
  authors = ["trycua"]
  license = "MIT"
 diff --git a/libs/cua-driver/rust/Skills/cua-driver/DECISION.md b/libs/cua-driver/rust/Skills/cua-driver/DECISION.md
 new file mode 100644
-index 0000000..b1d07ea
+index 0000000..734cfb0
 --- /dev/null
 +++ b/libs/cua-driver/rust/Skills/cua-driver/DECISION.md
-@@ -0,0 +1,524 @@
+@@ -0,0 +1,521 @@
 +# Runtime decision, capture gate, and local tracking
 +
 +Cua Driver includes an in-daemon visual decision layer. OpenCode Go System One /
@@ -1490,22 +1490,19 @@ index 0000000..b1d07ea
 +
 +| Model | Allowlisted endpoints | Box | Live benchmark accuracy | P50 text / PNG / JPEG | Overall P50 / P95 | Avg cost/call |
 +| --- | --- | --- | --- | --- | --- | --- |
-+| `jev-1.16` (**default**) | System One + Decisions | **native System One only** (HTTP 400 on Decisions) | 100% (live 2026-12-20: schema identical to 1.14; box+noul, choice, score, noul; inline+assets images on both endpoints) | ~365 text / ~357–369 image+box / ~385 Decisions ms median | ~0.4–0.9 s | ~$8e-6 text, ~$17e-6 image+box (**~half of 1.14**) |
-+| `jev-1.14` (legacy) | System One + Decisions | **native System One only** | 100% (58/58 System One, 44/44 Decisions) | 368–372 / 515–544 / 661–686 ms | 520–540 / 860–1005 ms | ~$68–71e-6 |
++| `jev-1.16` (**default, LTS**) | System One + Decisions | **native System One only** (HTTP 400 on Decisions) | 100% (live 2026-12-20: box+noul, choice, score, noul; inline+assets images on both endpoints) | ~365 text / ~357–369 image+box / ~385 Decisions ms median | ~0.4–0.9 s | ~$8e-6 text, ~$17e-6 image+box |
 +| `gemini-decision-1` | System One + Decisions | no (HTTP 400; rejected locally) | 100% (44/44 System One, 44/44 Decisions) | 495–532 / 776–984 / 912–1292 ms | 778–978 / 1094–1616 ms | ~$96–97e-6 |
 +| `gemini-decision-2` | System One + Decisions | no (HTTP 400; rejected locally) | 100% (44/44 System One, 44/44 Decisions) | 423–432 / 928–1091 / 1025–1200 ms | 840–1032 / 1462–1657 ms | ~$95e-6 |
 +| `gpt-6-luna-decision` | System One + Decisions | no (HTTP 400; rejected locally) | 100% (44/44 System One, 44/44 Decisions) | 556–564 / 716–752 / 762–779 ms | 712–722 / 1261–1281 ms | ~$65e-6 |
 +
-+Benchmark evidence: the 2026-12-19 run passed **366/366 calls at 100% accuracy**
-+across choice, score, noul and box questions; box on `jev-1.14` native System
-+One scored **14/14** paired presence checks, **14/14** valid boxes, mean IoU
-+**0.787**. The 2026-12-20 `jev-1.16` probe confirmed the same response schema
-+on both endpoints, box+noul on System One (`present 0.98`, valid box),
++Benchmark evidence: the 2026-12-20 `jev-1.16` live probe confirmed identical
++schema on both endpoints, box+noul on System One (`present 0.98`, valid box),
 +inline image and `assets` image input, HTTP 400 for box on Decisions, ~369 ms
 +SystemOne / ~385 ms Decisions median for image+box+choice, and roughly half
-+the list cost. `jev-1.16` is the default; `jev-1.14` stays allowlisted for
-+compatibility. Both are box-capable on native System One only; all other
-+models reject box (`HTTP 400` / `decision_unsupported_capability`).
++the list cost of the EOL `jev-1.14`. `jev-1.16` is the default, LTS model and
++the only box-capable model on native System One. `jev-1.14` is end-of-life and
++rejected (`decision_model_not_allowed`). Other allowlisted models reject box
++(`HTTP 400` / `decision_unsupported_capability`).
 +
 +Switch per call with `"model"` and `"endpoint":"systemone"|"openai_decisions"`.
 +`endpoint:"auto"` (default) selects native System One for box requests and the
@@ -1552,9 +1549,9 @@ index 0000000..b1d07ea
 +  - `score` — `criteria` is an ordered array of level strings; response score
 +    is a finite non-negative number.
 +  - `box` — requires non-empty `instructions`; supported **only** for
-+    `model:"jev-1.16"` (default) or `"jev-1.14"` with `endpoint:"systemone"`
-+    (or `auto`). `decide` returns `decision_unsupported_capability` before the
-+    network for any other model/endpoint.
++    `model:"jev-1.16"` (default, LTS) with `endpoint:"systemone"` (or `auto`).
++    `decide` returns `decision_unsupported_capability` before the network for
++    any other model/endpoint.
 +- **Box + presence pairing:** every `box` question automatically adds a
 +  companion `<id>_present` question in the same parallel request (`noul` on
 +  System One; library-level Decisions requests use `predicate`). Read
@@ -2052,10 +2049,10 @@ index ddde503..7fce813 100644
    accessibility, input delivery, permissions, and refusal boundaries.
  - `BROWSER.md`: exact browser-window binding, explicit profile preparation,
 diff --git a/libs/cua-driver/rust/Skills/cua-driver/RUNTIME.md b/libs/cua-driver/rust/Skills/cua-driver/RUNTIME.md
-index 54b7ab1..1f72a2d 100644
+index 54b7ab1..51e456e 100644
 --- a/libs/cua-driver/rust/Skills/cua-driver/RUNTIME.md
 +++ b/libs/cua-driver/rust/Skills/cua-driver/RUNTIME.md
-@@ -31,6 +31,76 @@ For missing software, use the installation instructions in [README.md](README.md
+@@ -31,6 +31,77 @@ For missing software, use the installation instructions in [README.md](README.md
  
  The old computer-use compatibility flag does not add a screenshot tool. Use `get_window_state` or explicitly authorized `get_desktop_state`.
  
@@ -2081,10 +2078,11 @@ index 54b7ab1..1f72a2d 100644
 +  origin `https://opencode.ai`; allowlisted endpoints
 +  `/inference/go/systemone/v1/systemone`,
 +  `/inference/go/openai/v1/decisions`, `/inference/go/v1/models`; allowlisted
-+  models `jev-1.16` (default; box-capable on native System One only; live
-+  verified 2026-12-20 on both endpoints, ~same latency and ~half the list cost
-+  of 1.14), `jev-1.14` (legacy, box-capable on System One), `gemini-decision-1`,
-+  `gemini-decision-2`, `gpt-6-luna-decision`. `decide` auto-captures the
++  models `jev-1.16` (default, LTS; box-capable on native System One only;
++  live verified 2026-12-20 on both endpoints, ~same latency and ~half the list
++  cost of the EOL `jev-1.14`), `gemini-decision-1`, `gemini-decision-2`,
++  `gpt-6-luna-decision`. `jev-1.14` is end-of-life and refused
++  (`decision_model_not_allowed`). `decide` auto-captures the
 +  desktop when no image is given (unless `text_only:true` or state text alone
 +  is supplied) and accepts shorthands `target`, `present`, and `ask`+`choices`.
 +  `CUA_DRIVER_DECISION_MODEL`, `CUA_DRIVER_DECISION_ENDPOINT` (`systemone` or
@@ -2132,7 +2130,7 @@ index 54b7ab1..1f72a2d 100644
  ## Session lifecycle
  
  For multi-call work, prefer a short public label and pass the same label on every call that accepts it. Passing it once is not sticky: omission uses the transport's implicit session. Named CLI state is shared only within the daemon's CLI namespace, not with arbitrary MCP connections or a new daemon generation.
-@@ -95,7 +165,7 @@ grant, caller identity, or bearer credential.
+@@ -95,7 +166,7 @@ grant, caller identity, or bearer credential.
  
  Keep the agent overlay visible while controlling pointer or keyboard input. Cursor-bearing and keyboard actions re-show it automatically. The overlay indicates activity, not proof that input landed.
  
@@ -2231,12 +2229,12 @@ index 05d7a98..cd2fc9f 100644
  
  Never replay canceled, partial, or unknown actions automatically. An interrupted transport may have delivered input before losing its response. Report the interruption accurately and obtain fresh state before any further action.
 diff --git a/libs/cua-driver/rust/VERSION b/libs/cua-driver/rust/VERSION
-index fadc736..8165093 100644
+index fadc736..e221a76 100644
 --- a/libs/cua-driver/rust/VERSION
 +++ b/libs/cua-driver/rust/VERSION
 @@ -1 +1 @@
 -0.76.4
-+0.76.5-nightly.20261220.1
++0.76.5-nightly.20261220.2
 diff --git a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs b/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
 index d211ed3..d44447e 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
@@ -10143,7 +10141,7 @@ index 0000000..99230f9
 +    main()
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/agent_tools.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/agent_tools.rs
 new file mode 100644
-index 0000000..57d7285
+index 0000000..4a81415
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/agent_tools.rs
 @@ -0,0 +1,2896 @@
@@ -11669,14 +11667,14 @@ index 0000000..57d7285
 +    fn def(&self) -> &ToolDef {
 +        DECIDE_DEF.get_or_init(|| ToolDef {
 +            name: "decide".into(),
-+            description: "One-call visual question / target decision on the current screen: captures the screen automatically when no image is given and returns compact typed JSON (choice, probability, score, or target box with `source_box`) WITHOUT putting a screenshot in your context. Use this instead of get_window_state/get_desktop_state screenshots whenever you only need an answer, a yes/no check, or a target coordinate. Quick shorthands: {ask:\"...\", choices:{a:\"desc\",b:\"desc\"}} for a choice (or {ask:\"...\"} for yes/no), {present:\"Is the Export button visible?\"} for a probability, {target:\"green Export button\"} for box+presence localization. Full form: questions map of {type:noul|predicate|choice|score|box, instructions, criteria?}; every box question is paired with a `<id>_present` noul/predicate question and boxes[id] gives the presence-gated box/source_box. Models (allowlisted, case-sensitive): jev-1.16 (default, box-capable on System One), jev-1.14 (legacy, box-capable), gemini-decision-1, gemini-decision-2, gpt-6-luna-decision. Images may be live captures (optional region), capture_gate capture_id frames, files, data URLs, or base64; set text_only:true to force a text-only call. The runtime API key is read from KWallet inside the daemon and only allowlisted endpoints/models are reachable."
++            description: "One-call visual question / target decision on the current screen: captures the screen automatically when no image is given and returns compact typed JSON (choice, probability, score, or target box with `source_box`) WITHOUT putting a screenshot in your context. Use this instead of get_window_state/get_desktop_state screenshots whenever you only need an answer, a yes/no check, or a target coordinate. Quick shorthands: {ask:\"...\", choices:{a:\"desc\",b:\"desc\"}} for a choice (or {ask:\"...\"} for yes/no), {present:\"Is the Export button visible?\"} for a probability, {target:\"green Export button\"} for box+presence localization. Full form: questions map of {type:noul|predicate|choice|score|box, instructions, criteria?}; every box question is paired with a `<id>_present` noul/predicate question and boxes[id] gives the presence-gated box/source_box. Models (allowlisted, case-sensitive): jev-1.16 (default, LTS, box-capable on System One), gemini-decision-1, gemini-decision-2, gpt-6-luna-decision. jev-1.14 is end-of-life and refused. Images may be live captures (optional region), capture_gate capture_id frames, files, data URLs, or base64; set text_only:true to force a text-only call. The runtime API key is read from KWallet inside the daemon and only allowlisted endpoints/models are reachable."
 +                .into(),
 +            input_schema: json!({
 +                "type":"object",
 +                "properties":{
 +                    "session": cua_driver_core_session_schema(),
 +                    "action":{"type":"string","enum":["decide","models"],"description":"decide (default) or models (list allowlisted models present in the catalog)."},
-+                    "model":{"type":"string","description":"Allowlisted model id: jev-1.16 (default), jev-1.14, gemini-decision-1, gemini-decision-2, gpt-6-luna-decision."},
++                    "model":{"type":"string","description":"Allowlisted model id: jev-1.16 (default, LTS), gemini-decision-1, gemini-decision-2, gpt-6-luna-decision. jev-1.14 is EOL and rejected."},
 +                    "endpoint":{"type":"string","enum":["auto","systemone","openai_decisions"],"description":"Wire endpoint. auto uses System One for box requests and config.default_endpoint (systemone) otherwise."},
 +                    "state":{"description":"Text, JSON object, or transcript state the questions judge. Omit with an image/target/ask shorthand to auto-capture the desktop and attach a default instruction."},
 +                    "questions":{"type":"object","description":"Map of question id -> {type: noul|choice|score|box, instructions, criteria?}. choice criteria is a map option->description; score criteria is an ordered string array; noul criteria may be {true,false}; box needs only instructions."},
@@ -11920,7 +11918,7 @@ index 0000000..57d7285
 +            return error(
 +                "decision_unsupported_capability",
 +                format!(
-+                    "box questions are supported only by jev-1.16 (default) or jev-1.14 on the native System One endpoint (requested model={model}, endpoint={})",
++                    "box questions are supported only by jev-1.16 (default, LTS) on the native System One endpoint (requested model={model}, endpoint={})",
 +                    endpoint.as_str()
 +                ),
 +            );
@@ -12090,7 +12088,7 @@ index 0000000..57d7285
 +                    "box" => {
 +                        return error(
 +                            "decision_unsupported_capability",
-+                            "box questions are not supported on the OpenAI Decisions endpoint; use endpoint systemone with jev-1.16 (or jev-1.14)",
++                            "box questions are not supported on the OpenAI Decisions endpoint; use endpoint systemone with jev-1.16",
 +                        )
 +                    }
 +                    _ => {
@@ -13189,7 +13187,7 @@ index 319254a..74ffbc1 100644
      pub ok: bool,
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/decision/client.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/client.rs
 new file mode 100644
-index 0000000..3037912
+index 0000000..db898e2
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/client.rs
 @@ -0,0 +1,1030 @@
@@ -13756,7 +13754,7 @@ index 0000000..3037912
 +    const TEST_KEY: &str = "sk-test-secret-decision-0001";
 +
 +    fn test_config() -> DecisionConfig {
-+        DecisionConfig::new("jev-1.14")
++        DecisionConfig::new("jev-1.16")
 +            .unwrap()
 +            .with_max_timeout_ms(5_000)
 +            .unwrap()
@@ -13900,7 +13898,7 @@ index 0000000..3037912
 +        // Non-allowlisted payload model.
 +        let bad_model = PreparedDecisionRequest {
 +            endpoint: DecisionEndpoint::SystemOne,
-+            model: "jev-1.14".to_owned(),
++            model: "jev-1.16".to_owned(),
 +            payload: json!({
 +                "model": "jev-9.9",
 +                "state": "hello",
@@ -13940,9 +13938,9 @@ index 0000000..3037912
 +        // Missing companion noul before network.
 +        let missing_companion = PreparedDecisionRequest {
 +            endpoint: DecisionEndpoint::SystemOne,
-+            model: "jev-1.14".to_owned(),
++            model: "jev-1.16".to_owned(),
 +            payload: json!({
-+                "model": "jev-1.14",
++                "model": "jev-1.16",
 +                "state": "hello",
 +                "questions": {"target": {"type": "box", "instructions": "button"}}
 +            }),
@@ -13960,7 +13958,7 @@ index 0000000..3037912
 +        let server = spawn_server(
 +            "200 OK",
 +            json!({
-+                "model": "jev-1.14",
++                "model": "jev-1.16",
 +                "answers": {"present": {"type": "noul", "noul": 0.99}},
 +                "usage": {"input_tokens": 10, "output_tokens": 2}
 +            })
@@ -13970,7 +13968,7 @@ index 0000000..3037912
 +        let client = test_client_with_base(&server.base_url);
 +        let image = fake_prepared_image(7);
 +        let prepared = build_systemone_request(
-+            "jev-1.14",
++            "jev-1.16",
 +            DecisionState::Text("Screenshot:".into()),
 +            json!({
 +                "present": {"type": "noul", "instructions": "Is it visible?"},
@@ -13988,7 +13986,7 @@ index 0000000..3037912
 +        assert_eq!(response.noul("present").unwrap(), 0.99);
 +        assert_eq!(response.id.as_deref(), Some("req-abc"));
 +        assert_eq!(response.endpoint, DecisionEndpoint::SystemOne);
-+        assert_eq!(response.requested_model, "jev-1.14");
++        assert_eq!(response.requested_model, "jev-1.16");
 +
 +        let captured = server.finish();
 +        assert_eq!(captured.method, "POST");
@@ -14000,7 +13998,7 @@ index 0000000..3037912
 +        assert_eq!(captured.header("content-type"), Some("application/json"));
 +        assert_eq!(captured.header("typesafe-danger-zone-images"), Some("true"));
 +        let body: Value = serde_json::from_str(&captured.body).unwrap();
-+        assert_eq!(body["model"], "jev-1.14");
++        assert_eq!(body["model"], "jev-1.16");
 +        assert_eq!(
 +            body["state"][1]["image_url"]["url"],
 +            format!("data:image/jpeg;base64,{}", image.base64_data())
@@ -14086,14 +14084,14 @@ index 0000000..3037912
 +        let server = spawn_server(
 +            "200 OK",
 +            json!({
-+                "model": "jev-1.14",
++                "model": "jev-1.16",
 +                "answers": {"q": {"type": "noul", "noul": 0.4}}
 +            })
 +            .to_string(),
 +            vec![],
 +        );
 +        let client = test_client_with_base(&server.base_url);
-+        let prepared = SystemOneRequest::new("jev-1.14")
++        let prepared = SystemOneRequest::new("jev-1.16")
 +            .unwrap()
 +            .state_text("hello")
 +            .question_noul("q", "Is hello?")
@@ -14113,7 +14111,7 @@ index 0000000..3037912
 +            vec![("Location", "https://evil.example/steal")],
 +        );
 +        let client = test_client_with_base(&server.base_url);
-+        let prepared = SystemOneRequest::new("jev-1.14")
++        let prepared = SystemOneRequest::new("jev-1.16")
 +            .unwrap()
 +            .state_text("hello")
 +            .question_noul("q", "Is hello?")
@@ -14136,7 +14134,7 @@ index 0000000..3037912
 +        .to_string();
 +        let server = spawn_server("500 Internal Server Error", echo_body, vec![]);
 +        let client = test_client_with_base(&server.base_url);
-+        let prepared = SystemOneRequest::new("jev-1.14")
++        let prepared = SystemOneRequest::new("jev-1.16")
 +            .unwrap()
 +            .state_text("hello")
 +            .question_noul("q", "Is hello?")
@@ -14155,14 +14153,14 @@ index 0000000..3037912
 +        let server = spawn_server(
 +            "200 OK",
 +            json!({
-+                "model": "jev-1.14",
++                "model": "jev-1.16",
 +                "answers": {"q": {"type": "noul", "noul": 0.5, "echo": format!("key {TEST_KEY}")}}
 +            })
 +            .to_string(),
 +            vec![],
 +        );
 +        let client = test_client_with_base(&server.base_url);
-+        let prepared = SystemOneRequest::new("jev-1.14")
++        let prepared = SystemOneRequest::new("jev-1.16")
 +            .unwrap()
 +            .state_text("hello")
 +            .question_noul("q", "Is hello?")
@@ -14183,9 +14181,9 @@ index 0000000..3037912
 +                "object": "list",
 +                "data": [
 +                    {"id": "deepseek-v4.1-flash", "object": "model"},
-+                    {"id": "jev-1.14", "type": "decision"},
-+                    {"id": "gpt-6-luna-decision", "type": "decision"},
 +                    {"id": "jev-1.16", "type": "decision"},
++                    {"id": "gpt-6-luna-decision", "type": "decision"},
++                    {"id": "jev-1.14", "type": "decision"},
 +                    {"id": "jev-9.9", "type": "decision"}
 +                ]
 +            })
@@ -14194,7 +14192,7 @@ index 0000000..3037912
 +        );
 +        let client = test_client_with_base(&server.base_url);
 +        let models = client.list_models_blocking().unwrap();
-+        assert_eq!(models, vec!["jev-1.16", "jev-1.14", "gpt-6-luna-decision"]);
++        assert_eq!(models, vec!["jev-1.16", "gpt-6-luna-decision"]);
 +        let captured = server.finish();
 +        assert_eq!(captured.method, "GET");
 +        assert_eq!(captured.path, "/inference/go/v1/models");
@@ -14207,7 +14205,7 @@ index 0000000..3037912
 +
 +    #[test]
 +    fn openai_box_request_rejected_by_prepare() {
-+        let err = OpenAiDecisionsRequest::new("jev-1.14")
++        let err = OpenAiDecisionsRequest::new("jev-1.16")
 +            .unwrap()
 +            .state_text("Image")
 +            .question_box("target", "button")
@@ -14225,7 +14223,7 @@ index 0000000..3037912
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/decision/config.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/config.rs
 new file mode 100644
-index 0000000..0e20598
+index 0000000..1ef6ba3
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/config.rs
 @@ -0,0 +1,335 @@
@@ -14487,17 +14485,17 @@ index 0000000..0e20598
 +
 +    #[test]
 +    fn rejects_out_of_bounds_timeouts() {
-+        let err = DecisionConfig::new("jev-1.14")
++        let err = DecisionConfig::new("jev-1.16")
 +            .unwrap()
 +            .with_max_timeout_ms(99)
 +            .unwrap_err();
 +        assert!(matches!(err, DecisionError::InvalidConfig(_)));
-+        let err = DecisionConfig::new("jev-1.14")
++        let err = DecisionConfig::new("jev-1.16")
 +            .unwrap()
 +            .with_max_timeout_ms(120_001)
 +            .unwrap_err();
 +        assert!(matches!(err, DecisionError::InvalidConfig(_)));
-+        let err = DecisionConfig::new("jev-1.14")
++        let err = DecisionConfig::new("jev-1.16")
 +            .unwrap()
 +            .with_connect_timeout_ms(20_000)
 +            .unwrap_err();
@@ -14823,7 +14821,7 @@ index 0000000..8f2ea35
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/decision/image.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/image.rs
 new file mode 100644
-index 0000000..11028a5
+index 0000000..06ad8e6
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/image.rs
 @@ -0,0 +1,1019 @@
@@ -14833,7 +14831,7 @@ index 0000000..11028a5
 +//! Image preparation for decision requests: EXIF orientation, bounded resize
 +//! and baseline JPEG / PNG re-encoding.
 +//!
-+//! Live System One (Jev 1.14) limits: each side 280..=1568 px, total pixels
++//! Live System One (Jev 1.16) limits: each side 280..=1568 px, total pixels
 +//! 78,400..=2,458,624, and at most 16 MiB per image. Images are always decoded,
 +//! rotated upright per EXIF orientation, stripped of metadata, normalized into
 +//! those bounds, and re-encoded. Opaque images become baseline JPEG; images
@@ -15996,10 +15994,10 @@ index 0000000..591c41c
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/decision/mod.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/mod.rs
 new file mode 100644
-index 0000000..3254556
+index 0000000..2f2e802
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/mod.rs
-@@ -0,0 +1,431 @@
+@@ -0,0 +1,430 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 Cua AI, Inc.
 +
@@ -16024,8 +16022,8 @@ index 0000000..3254556
 +//!   `{"type":"image_url","image_url":{"url":"data:image/...;base64,..."}}`
 +//!   parts. Images may alternatively be sent through the top-level `assets`
 +//!   map (`{"type":"image","format":"png|jpg","data_base64":"..."}`) referenced
-+//!   from `state`. `box` questions are accepted for `jev-1.16` (current) and
-+//!   `jev-1.14` (legacy) on this endpoint; every box question is paired with a deterministic `<id>_present`
++//!   from `state`. `box` questions are accepted for `jev-1.16` (the LTS
++//!   decision model) on this endpoint; every box question is paired with a deterministic `<id>_present`
 +//!   `noul` question in the same request.
 +//! * **OpenAI Decisions** (`POST /inference/go/openai/v1/decisions`):
 +//!   `input` is a plain string or an array of message objects whose content
@@ -16092,23 +16090,22 @@ index 0000000..3254556
 +pub const MODELS_PATH: &str = "/inference/go/v1/models";
 +
 +/// Exact decision model allowlist. Enforced on config, requests, and responses.
-+pub const ALLOWED_MODELS: [&str; 5] = [
++pub const ALLOWED_MODELS: [&str; 4] = [
 +    "jev-1.16",
-+    "jev-1.14",
 +    "gemini-decision-1",
 +    "gemini-decision-2",
 +    "gpt-6-luna-decision",
 +];
 +
-+/// Default model: jev-1.16 (same latency class as 1.14, half cost, image and
-+/// box+noul support on native System One).
++/// Default and LTS decision model: jev-1.16 (image input, box+noul support on
++/// native System One, half the list cost of the EOL jev-1.14).
 +pub const DEFAULT_DECISION_MODEL: &str = "jev-1.16";
 +
-+/// Preferred model for `box` questions on native System One.
++/// The only model that supports `box` questions on native System One.
 +pub const BOX_CAPABLE_MODEL: &str = "jev-1.16";
 +
 +/// Models that support `box` questions on native System One.
-+pub const BOX_CAPABLE_MODELS: [&str; 2] = ["jev-1.16", "jev-1.14"];
++pub const BOX_CAPABLE_MODELS: [&str; 1] = ["jev-1.16"];
 +
 +/// Check an exact, case-sensitive model id against [`ALLOWED_MODELS`].
 +pub fn is_allowed_model(model: &str) -> bool {
@@ -16342,7 +16339,6 @@ index 0000000..3254556
 +            ALLOWED_MODELS,
 +            [
 +                "jev-1.16",
-+                "jev-1.14",
 +                "gemini-decision-1",
 +                "gemini-decision-2",
 +                "gpt-6-luna-decision"
@@ -16354,23 +16350,24 @@ index 0000000..3254556
 +        for bad in [
 +            "",
 +            "jev-9.9",
++            "jev-1.14",
 +            "jev-1.16 ",
-+            "JEV-1.14",
-+            " jev-1.14",
-+            "jev-1.14 ",
++            "JEV-1.16",
++            " jev-1.16",
++            "jev-1.16 ",
 +            "gemini-decision-3",
 +            "gpt-6-luna",
-+            "typesafe/jev-1.14",
++            "typesafe/jev-1.16",
 +        ] {
 +            assert!(!is_allowed_model(bad), "unexpectedly allowed {bad:?}");
 +        }
 +    }
 +
 +    #[test]
-+    fn box_capability_is_jev_on_systemone_only() {
++    fn box_capability_is_jev16_on_systemone_only() {
 +        assert!(supports_box("jev-1.16", DecisionEndpoint::SystemOne));
-+        assert!(supports_box("jev-1.14", DecisionEndpoint::SystemOne));
 +        assert!(!supports_box("jev-1.16", DecisionEndpoint::OpenAiDecisions));
++        assert!(!supports_box("jev-1.14", DecisionEndpoint::SystemOne));
 +        assert!(!supports_box("jev-1.14", DecisionEndpoint::OpenAiDecisions));
 +        assert!(!supports_box(
 +            "gemini-decision-1",
@@ -16433,7 +16430,7 @@ index 0000000..3254556
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/decision/request.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/request.rs
 new file mode 100644
-index 0000000..ad77dbe
+index 0000000..ecc151e
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/request.rs
 @@ -0,0 +1,1892 @@
@@ -16453,7 +16450,7 @@ index 0000000..ad77dbe
 +//!   message content as `{"type":"input_image","image_url":"data:..."}` (flat
 +//!   string). This is the live-verified default. An OpenRouter-style
 +//!   `state` content-parts array compatibility mode is also available.
-+//! * `box` is supported by `jev-1.16` and `jev-1.14` on native System One. Every box
++//! * `box` is supported by `jev-1.16` on native System One. Every box
 +//!   question is paired in the same request with a `<id>_present` presence
 +//!   `noul`/`predicate` question.
 +
@@ -17979,7 +17976,7 @@ index 0000000..ad77dbe
 +
 +    #[test]
 +    fn systemone_text_and_questions_shape() {
-+        let prepared = SystemOneRequest::new("jev-1.14")
++        let prepared = SystemOneRequest::new("jev-1.16")
 +            .unwrap()
 +            .state_text("I was charged twice.")
 +            .question_noul("refund", "Is this a refund request?")
@@ -17994,7 +17991,7 @@ index 0000000..ad77dbe
 +        assert_eq!(prepared.endpoint, DecisionEndpoint::SystemOne);
 +        assert!(!prepared.requires_danger_zone_images);
 +        let payload = prepared.payload();
-+        assert_eq!(payload["model"], "jev-1.14");
++        assert_eq!(payload["model"], "jev-1.16");
 +        assert_eq!(payload["state"], "I was charged twice.");
 +        assert!(payload.get("assets").is_none());
 +        assert_eq!(payload["questions"]["refund"]["type"], "noul");
@@ -18031,7 +18028,7 @@ index 0000000..ad77dbe
 +    #[test]
 +    fn systemone_assets_and_nested_ref_shape() {
 +        let image = fake_image(2);
-+        let prepared = SystemOneRequest::new("jev-1.14")
++        let prepared = SystemOneRequest::new("jev-1.16")
 +            .unwrap()
 +            .state_json(json!({"frame": null, "note": "look"}))
 +            .nested_image("img-ref-1", "/frame", image.clone())
@@ -18060,7 +18057,7 @@ index 0000000..ad77dbe
 +
 +    #[test]
 +    fn systemone_box_auto_pairs_on_jev_and_rejects_unsupported() {
-+        let prepared = SystemOneRequest::new("jev-1.14")
++        let prepared = SystemOneRequest::new("jev-1.16")
 +            .unwrap()
 +            .state_text("Image")
 +            .question_box("target", "the green button")
@@ -18078,7 +18075,7 @@ index 0000000..ad77dbe
 +
 +        // Raw questions map auto-pairs too.
 +        let raw = build_systemone_request(
-+            "jev-1.14",
++            "jev-1.16",
 +            DecisionState::Text("Image".into()),
 +            json!({
 +                "arrow": {"type": "box", "instructions": "the hand-drawn arrow"},
@@ -18091,7 +18088,7 @@ index 0000000..ad77dbe
 +        assert_eq!(raw.box_noul_pairs.len(), 1);
 +
 +        // Existing companion is preserved (not duplicated).
-+        let existing = SystemOneRequest::new("jev-1.14")
++        let existing = SystemOneRequest::new("jev-1.16")
 +            .unwrap()
 +            .state_text("Image")
 +            .question_noul("arrow_present", "Custom presence question?")
@@ -18132,7 +18129,7 @@ index 0000000..ad77dbe
 +
 +    #[test]
 +    fn systemone_rejects_predicate_type_and_normalizes_raw_predicate() {
-+        let prepared = SystemOneRequest::new("jev-1.14")
++        let prepared = SystemOneRequest::new("jev-1.16")
 +            .unwrap()
 +            .state_text("Text")
 +            .question_raw(
@@ -18147,7 +18144,7 @@ index 0000000..ad77dbe
 +    #[test]
 +    fn openai_decisions_text_and_image_wire_shape() {
 +        let image = fake_image(3);
-+        let prepared = OpenAiDecisionsRequest::new("jev-1.14")
++        let prepared = OpenAiDecisionsRequest::new("jev-1.16")
 +            .unwrap()
 +            .image_labeled("Screenshot:", image.clone())
 +            .question_predicate("present", "Is there a button?")
@@ -18161,7 +18158,7 @@ index 0000000..ad77dbe
 +            .unwrap();
 +        assert!(!prepared.requires_danger_zone_images);
 +        let payload = prepared.payload();
-+        assert_eq!(payload["model"], "jev-1.14");
++        assert_eq!(payload["model"], "jev-1.16");
 +        assert!(payload.get("state").is_none());
 +        let input = payload["input"].as_array().unwrap();
 +        assert_eq!(input[0]["role"], "user");
@@ -18202,7 +18199,7 @@ index 0000000..ad77dbe
 +    #[test]
 +    fn openai_decisions_state_array_compat_shape() {
 +        let image = fake_image(4);
-+        let prepared = OpenAiDecisionsRequest::new("jev-1.14")
++        let prepared = OpenAiDecisionsRequest::new("jev-1.16")
 +            .unwrap()
 +            .wire_format(OpenAiDecisionsWireFormat::StateArrayCompat)
 +            .state_text("Screenshot")
@@ -18252,7 +18249,7 @@ index 0000000..ad77dbe
 +        assert_eq!(content[0]["text"], "{\"delivery\":\"late\"}");
 +
 +        // box on Decisions is always unsupported, even for jev-1.16/1.14.
-+        let err = OpenAiDecisionsRequest::new("jev-1.14")
++        let err = OpenAiDecisionsRequest::new("jev-1.16")
 +            .unwrap()
 +            .state_text("Image")
 +            .question_box("target", "button")
@@ -18281,7 +18278,7 @@ index 0000000..ad77dbe
 +            ImagePlacement::nested_ref("k", "/image", image),
 +        ] {
 +            let err = build_openai_decisions_request(
-+                "jev-1.14",
++                "jev-1.16",
 +                OpenAiState::Text("x".into()),
 +                json!([{"name": "q", "type": "predicate", "instructions": "x?"}]),
 +                &[placement],
@@ -18293,7 +18290,7 @@ index 0000000..ad77dbe
 +
 +    #[test]
 +    fn rejected_models_and_shapes_before_any_network() {
-+        for model in ["jev-9.9", "JEV-1.14", "jev-1.16 ", "gpt-6-luna", ""] {
++        for model in ["jev-9.9", "jev-1.14", "JEV-1.14", "jev-1.16 ", "gpt-6-luna", ""] {
 +            assert!(matches!(
 +                SystemOneRequest::new(model),
 +                Err(DecisionError::ModelNotAllowed(_))
@@ -18303,25 +18300,25 @@ index 0000000..ad77dbe
 +                Err(DecisionError::ModelNotAllowed(_))
 +            ));
 +        }
-+        assert!(SystemOneRequest::new("jev-1.14")
++        assert!(SystemOneRequest::new("jev-1.16")
 +            .unwrap()
 +            .state_text("x")
 +            .prepare()
 +            .is_err()); // no questions
-+        assert!(OpenAiDecisionsRequest::new("jev-1.14")
++        assert!(OpenAiDecisionsRequest::new("jev-1.16")
 +            .unwrap()
 +            .question_predicate("q", "x?")
 +            .prepare()
 +            .is_err()); // no state
 +        assert!(build_systemone_request(
-+            "jev-1.14",
++            "jev-1.16",
 +            DecisionState::Text("x".into()),
 +            json!([{"name": "q"}]),
 +            &[],
 +        )
 +        .is_err());
 +        assert!(build_openai_decisions_request(
-+            "jev-1.14",
++            "jev-1.16",
 +            OpenAiState::Text("x".into()),
 +            json!({"q": {"type": "predicate"}}),
 +            &[],
@@ -18331,7 +18328,7 @@ index 0000000..ad77dbe
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/decision/response.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/response.rs
 new file mode 100644
-index 0000000..b472a55
+index 0000000..ac8e75f
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/response.rs
 @@ -0,0 +1,884 @@
@@ -18907,7 +18904,7 @@ index 0000000..b472a55
 +
 +    fn systemone_body(answers: Value) -> Value {
 +        json!({
-+            "model": "jev-1.14",
++            "model": "jev-1.16",
 +            "answers": answers,
 +            "usage": {"input_tokens": 1996, "output_tokens": 20, "cost": 0}
 +        })
@@ -18916,7 +18913,7 @@ index 0000000..b472a55
 +    fn parse_systemone(body: Value) -> DecisionResponse {
 +        parse_success_response(
 +            DecisionEndpoint::SystemOne,
-+            "jev-1.14",
++            "jev-1.16",
 +            200,
 +            540.5,
 +            body,
@@ -18942,8 +18939,8 @@ index 0000000..b472a55
 +        }));
 +        let response = parse_systemone(body);
 +        assert_eq!(response.endpoint, DecisionEndpoint::SystemOne);
-+        assert_eq!(response.requested_model, "jev-1.14");
-+        assert_eq!(response.model.as_deref(), Some("jev-1.14"));
++        assert_eq!(response.requested_model, "jev-1.16");
++        assert_eq!(response.model.as_deref(), Some("jev-1.16"));
 +        assert_eq!(response.status, 200);
 +        assert_eq!(response.latency_ms, 540.5);
 +        assert!(response.usage.is_some());
@@ -19053,11 +19050,11 @@ index 0000000..b472a55
 +
 +    #[test]
 +    fn rejects_top_level_refusal_error_and_malformed_shapes() {
-+        let refused = json!({"model": "jev-1.14", "refusal": "no", "answers": {"q": {"type": "noul", "noul": 0.1}}});
++        let refused = json!({"model": "jev-1.16", "refusal": "no", "answers": {"q": {"type": "noul", "noul": 0.1}}});
 +        assert!(matches!(
 +            parse_success_response(
 +                DecisionEndpoint::SystemOne,
-+                "jev-1.14",
++                "jev-1.16",
 +                200,
 +                1.0,
 +                refused,
@@ -19065,11 +19062,11 @@ index 0000000..b472a55
 +            ),
 +            Err(DecisionError::Refused { .. })
 +        ));
-+        let error_body = json!({"model": "jev-1.14", "error": {"message": "bad"}, "answers": {}});
++        let error_body = json!({"model": "jev-1.16", "error": {"message": "bad"}, "answers": {}});
 +        assert!(matches!(
 +            parse_success_response(
 +                DecisionEndpoint::SystemOne,
-+                "jev-1.14",
++                "jev-1.16",
 +                200,
 +                1.0,
 +                error_body,
@@ -19080,7 +19077,7 @@ index 0000000..b472a55
 +        assert!(matches!(
 +            parse_success_response(
 +                DecisionEndpoint::SystemOne,
-+                "jev-1.14",
++                "jev-1.16",
 +                200,
 +                1.0,
 +                json!({"model": "evil-model", "answers": {"q": {"type": "noul", "noul": 0.5}}}),
@@ -19091,7 +19088,7 @@ index 0000000..b472a55
 +        assert!(matches!(
 +            parse_success_response(
 +                DecisionEndpoint::SystemOne,
-+                "jev-1.14",
++                "jev-1.16",
 +                200,
 +                1.0,
 +                json!({"model": "gemini-decision-1", "answers": {"q": {"type": "noul", "noul": 0.5}}}),
@@ -19102,7 +19099,7 @@ index 0000000..b472a55
 +        assert!(matches!(
 +            parse_success_response(
 +                DecisionEndpoint::SystemOne,
-+                "jev-1.14",
++                "jev-1.16",
 +                302,
 +                1.0,
 +                json!({}),
@@ -19113,7 +19110,7 @@ index 0000000..b472a55
 +        assert!(matches!(
 +            parse_success_response(
 +                DecisionEndpoint::SystemOne,
-+                "jev-1.14",
++                "jev-1.16",
 +                200,
 +                1.0,
 +                json!({"answers": [{"type": "predicate", "probability": 0.5}]}),

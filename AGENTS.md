@@ -231,3 +231,21 @@ success. Working release: `0.76.5-nightly.20261220.1`.
   a fourth (`gj_c4295bfe61da57103596`); bridge health reported connected, queue
   0. No Gemini advice could be collected; all design choices were verified
   locally against KWin headers/source and live behavior.
+
+## jev-1.14 EOL removal — jev-1.16 only (2026-12-20)
+
+- Per user: jev-1.14 is EOL; jev-1.16 has LTS support. Removed `jev-1.14` from
+  `ALLOWED_MODELS` (now 4: `jev-1.16`, `gemini-decision-1`,
+  `gemini-decision-2`, `gpt-6-luna-decision`); `BOX_CAPABLE_MODELS` is
+  `["jev-1.16"]`; default stays `jev-1.16`. Explicit `model:"jev-1.14"` now
+  fails before network with `decision_model_not_allowed`; `decide action:"models"`
+  filters it out even if the Go catalog lists it.
+- Updated all decision unit tests, tool descriptions/errors, DECISION/RUNTIME
+  skills, docs mirror, README. Decision tests 59/59 pass. Release bumped to
+  `0.76.5-nightly.20261220.2`, built/staged/restarted, live verified: version
+  .2; `decide action:"models"` returns `["jev-1.16","gemini-decision-1",
+  "gemini-decision-2","gpt-6-luna-decision"]` with `configured_default:
+  "jev-1.16"`; explicit `jev-1.14` refused `decision_model_not_allowed`;
+  default `present`/`target` calls auto-captured with model `jev-1.16` and
+  worked; `gemini-decision-1` text still works; helper protocol 3 still loaded.
+  Patch regenerated and committed.
