@@ -393,3 +393,19 @@ success. Working release: `0.76.5-nightly.20261220.1`.
   pinned cursor overlay hidden again (`overlay alpha bbox None`). Future
   background GIMP work should pre-create the temporary `acceptfocus=false` rule
   or avoid spawning plugin dialogs.
+
+## PhotoGIMP clean background redraw — no Python Console (2026-12-20 late)
+
+- Repeated the clear + red rocket task using only GIMP main-window controls,
+  background drags, and the foreground color dialog under the temporary KWin
+  `acceptfocus=false` rule (wmclass=gimp); no Python Console/plugin windows.
+- Cleared the previous rocket with `Ctrl+A`/`Delete`; deselected via action
+  search `select none` (GIMP uses `Ctrl+D` in this PhotoGIMP config) at end.
+- Colors set in the background `Change Foreground Color` dialog (hex entry):
+  red `#e02020`, white `#ffffff`, light blue `#6ec6ff`, orange `#ff8c00`,
+  yellow `#ffe066`; brush sizes set via right-dock Tool Options size spinbutton.
+- Active window remained the user's Brave Origin YouTube window throughout
+  (including after rule restore); GIMP stayed inactive; no plugin windows;
+  pinned cursor overlay buffer alpha bbox `None` (covered GIMP target). Restored
+  `kwinrulesrc` byte-identical; final screenshot:
+  `/tmp/opencode/rocket2-deselected.png`.
