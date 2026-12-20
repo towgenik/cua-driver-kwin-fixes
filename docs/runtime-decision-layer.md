@@ -356,7 +356,7 @@ model?, route?, dry_run?, timeout_ms?})` routes cheapest reliable path first:
    `source_box` and capture-origin metadata to compute the click point. The
    model defaults to a box-capable one (`jev-1.16`) even if the configured
    default is box-less. When the window is known, the click is sent as a
-   window-targeted desktop-frame click, so on KWin it uses the protocol-3
+   window-targeted desktop-frame click, so on KWin it uses the protocol-4
    helper's background pointer path instead of the user's real pointer.
 
 `route` is validated: `auto` (default), `accessibility`, `browser`, or `visual`.

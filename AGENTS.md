@@ -59,19 +59,19 @@ capture gating, detect-once local tracking, action streaming, and complete verif
 
 | Task | Session | Model | Status |
 | --- | --- | --- | --- |
-| OpenCode Go decision API benchmark | ses_d75dc7679ffeWH5HCvMSVhRhAm | deepseek-v4.1-flash | running |
+| OpenCode Go decision API benchmark | ses_d75dc7679ffeWH5HCvMSVhRhAm | deepseek-v4.1-flash | done (work landed; stale session row) |
 | Freefall/CUA/OpenCV/cua-s1 reference study | ses_d75dc7670ffec1bBP2YZhP6v75 | deepseek-v4.1-flash | done: gate constants, TrackerNano score caveat, freshness rules |
 | MCP key_down schema root cause | ses_d75dc7667ffeiNJBrRPVXSDbTS | deepseek-v4.1-flash | done: old pooled proxy + strict equality; added daemon legacy schema negotiation + dynamic validation |
 | session_ended capture root cause | ses_d75dc7663ffetRip3dVaw2bEq1 | deepseek-v4.1-flash | done: explicit ended label refusal; SdkAdapter mirror poisoning; nested code loss; CLI stderr/hint |
 | run_script caps root cause | ses_d75dc765fffeNo6RtMv7q5xhT | deepseek-v4.1-flash | done: measured exact caps; raised 16MiB/256MiB + result cap + concurrency gate + operator config; HTTP 64MiB |
-| coordinate/chrome/drag/hit bugs | ses_d75dc765bffeLxjEka3k8Nd5mm | deepseek-v4.1-flash | running |
+| coordinate/chrome/drag/hit bugs | ses_d75dc765bffeLxjEka3k8Nd5mm | deepseek-v4.1-flash | done (work landed; stale session row) |
 | latency/non-vision/capture-gate design | ses_d75dc763fffe4vj0CDCKEMQc1P | deepseek-v4.1-flash | done: CLI spawn 23ms; MCP RPC ~2ms; single desktop click ~750ms due cursor glide wait; KWin CaptureArea 10.7ms vs workspace 21ms; run_script captureRegion 72-94ms; non-vision routes inventory |
 | local tracker evaluation | ses_d75dc763affeuBVwFkSXkKKe56 | deepseek-v4.1-flash | done: TrackerNano 5.1 via configured venv + NCC gate; raw score not loss detector; pure-Rust/numpy fallback needed; lead <80ms; wrapper 7-8ms |
 | cua-s1 forms/nano evaluation | ses_d75dc75f3ffe1Es6inCAOByzFG | deepseek-v4.1-flash | done: both work live on CPU but add no value for UI/games (no bbox/goal conditioning; held-out 0); cleanly exclude |
 | Pace report + repo audit | ses_d75dc75efffedVPhMzUVWzjgVf | subq-savant-1.4-free | done: all 16 Pace report items fixed (156 tests OK); repo gaps: DesktopStateOutput JPEG schema, chrome inset metadata, docs hold_ms/version stale |
 | OpenCode MCP integration audit | ses_d75dc75ebffen3o0angcNPY9mn | deepseek-v4.1-flash | done: pooled proxy staleness root cause; binary .4 matches; restart OpenCode after upgrades; add DECISION.md skill + registration |
-| Implement capture gate/tracker/stream core | ses_d75d2143affeLWQ12EmUFmGSaw | deepseek-v4.1-flash | running (gate.rs/stream.rs in progress) |
-| Implement System One client module | ses_d75d21423ffebIYdgHPkEMvKzP | deepseek-v4.1-flash | running |
+| Implement capture gate/tracker/stream core | ses_d75d2143affeLWQ12EmUFmGSaw | deepseek-v4.1-flash | done (work landed; stale session row) |
+| Implement System One client module | ses_d75d21423ffebIYdgHPkEMvKzP | deepseek-v4.1-flash | done (work landed; stale session row) |
 
 ## Implementation progress
 
@@ -249,3 +249,125 @@ success. Working release: `0.76.5-nightly.20261220.1`.
   default `present`/`target` calls auto-captured with model `jev-1.16` and
   worked; `gemini-decision-1` text still works; helper protocol 3 still loaded.
   Patch regenerated and committed.
+
+## Agent window isolation design research (2026-12-20 ~21:05 local)
+
+- Trigger: Discord background-input test sent "hello world" successfully via
+  `path:kwin_target`, but Discord/Electron later requested activation and KWin's
+  active window switched to `#general | 444E7835 - Discord` while OpenCode was
+  restored with `bring_to_front` afterward. User asks about per-agent KDE
+  virtual desktops/Activities vs Anthropic/ChatGPT-style agent window group/bubble,
+  with background operation when overlaid and no human disturbance.
+- Current state: OpenCode window restored active; no repo/code changes yet for
+  isolation. Earlier Discord probe stray composer `a` was cleared with
+  ctrl+a/backspace; only `hello world` message sent.
+- Gemini ask `gj_8c84657f7b0defb35d32` (conversation `93cad255516798d8`) returned
+  generating after 90 s, then `timed_out` with 0 answer chars after 120 s; no
+  further polling.
+- Read-only investigation subagents:
+  | Task | Session | Status |
+  | --- | --- | --- |
+  | KWin activation/focus theft + non-activation mechanisms | ses_d6c3f51b6ffeL2joPqdDb8fKFW | done: helper never calls KWin activate; Chromium views FocusManager->Activate on background click; xdg_activation token granted because synthetic nextSerial() in trusted range; cleanest fix is plugin disconnect/filter XdgActivationV1Interface::activateRequested for protected windows (no flicker); map-time gap at global FSP=Low needs acceptfocus rule for dedicated agent identity or guard/watchdog; serial namespace + delayed windowActivated restore as defense-in-depth |
+  | KDE virtual desktops/Activities/rendering/virtual output | ses_d6c3f51b5ffeTJCFV877OtYGiF | done: hidden native-Wayland windows are suspended (xdg_toplevel.suspended) + no frame callbacks; CaptureWindow returns stale last frame; BUT per-window refOffscreenRendering() via zkde_screencast.stream_window keeps hidden window rendering offscreen; krdpserver --virtual-monitor creates live rendered DRM virtual output (KScreen visible, same session); per-output desktops already enabled (true) but one eDP-1; Activities global; max 25; KWin --virtual is best isolated compositor |
+  | Nested/headless display + container/VM options | ses_d6c3f51a7ffeWXvU5kiRX3jhua | done: kwin_wayland --virtual probed live headless (Virtual-0 1280x720@60, ScreenShot2 via spectacle works, ~355MiB, fake_input v6/or direct helper input); Gamescope 3.17 headless --expose-wayland ~137MiB (libei + control + pipewire) single-app option; Xvfb works software X11 no WM; KVM/podman rootless/bwrap available; existing Wayland windows cannot move—fresh instance/profile needed; private runtime + bwrap to hide host sockets for isolation |
+  | Anthropic/OpenAI isolation patterns | ses_d6c3f51a6fferRIt4M1rX493o4 | done: no vendor ships host-window group; Claude computer use=container/Xvfb, Claude in Chrome=shared-profile tab group (not security boundary), Cowork=own side-panel browser/cloud sandbox, OpenAI=cloud browser/VM, Windows Agent Workspace=separate Windows session/account (preview) is closest OS primitive |
+  | KWin agent-group overlay + non-activation design | ses_d6c3f519effemdsXROVogkWbu9 | done: effect scene overlay via WorkspaceScene::overlayItem with OutlinedBorderItem/ImageItem; protocol 4 SetGroup/ClearGroup/GetGroups uuid-hosted; filter/deny xdg_activation + synthetic serials; effect-only cannot cover X11/plasma-window-management/map paths—true guarantee needs small KWin core policy hook; HUD overlays appear in workspace/area captures (need capture exclusion or layer-shell companion); preview via CaptureWindow; portal dialogs never auto-group |
+- Local facts so far: KWin 6.8.4 headers installed under `/usr/include/kwin` (incl.
+  `xdgactivationv1.h`, `workspace.h`, `virtualdesktops.h`, `effect/effecthandler.h`);
+  `kwin_wayland --virtual` and `--output-count` options exist;
+  `VirtualDesktopManager` supports `setPerOutputVirtualDesktops` and
+  `createVirtualDesktop`; effect API has `windowActivated`, `activeWindow`,
+  `activateWindow`, `windowToDesktops`, `EffectWindow::window()` -> `KWin::Window*`;
+  `Workspace::rulebook()` public; `Window::setActive`, `setKeepBelow`,
+  `setSkipTaskbar/Switcher/Pager` public; no dynamic rules D-Bus interface visible.
+  Xvfb/qemu/docker/podman installed; no sway/weston/cage/krfb CLI found.
+- Confirmed activation root cause from KWin Plasma/6.8 `src/xdgactivationv1.cpp`:
+  `requestToken()` grants a token when `input()->lastInteractionSerial() <= serial
+  && display()->serial() >= serial`. Our helper sends `display()->nextSerial()`
+  for synthetic pointer/keyboard enter/leave/button/key events, so those serials
+  are inside KWin's trusted range; Chromium/Electron requests xdg_activation with
+  the synthetic serial, gets a real token, `mayActivate` accepts it, and
+  `ws->activateWindow(window)` raises+activates Discord. `Workspace::activateWindow`
+  returns early only if `!window->wantsInput()`; WaylandWindow::wantsInput honors
+  acceptfocus rules; effect can also monitor `Workspace::windowActivated` to
+  restore human active window/stack if needed. `Workspace::activateWindow` raises
+  before focus, so an effect guard must re-raise/restack human window, not just
+  requestFocus.
+- Confirmed hidden-desktop rendering from KWin Plasma/6.8
+  `src/scene/windowitem.cpp`: `WindowItem::updateVisibility()` sets item invisible
+  when `!window->isOnCurrentDesktop()` or `!window->isOnCurrentActivity()`;
+  `src/scene/surfaceitem_wayland.cpp` only calls `m_surface->frameRendered(...)`
+  inside paint. Thus hidden desktops/Activities stop Wayland frame callbacks
+  (Chromium/Electron throttle/freeze; no normal capture/paint).
+- VirtualDesktopManager::maximum() is **25** in KWin 6.8 headers (not unlimited).
+  Smoke test: `kwin_wayland --virtual --socket=wayland-agent --width=1280
+  --height=720` in a private XDG_RUNTIME_DIR/dbus-run-session creates the socket
+  headlessly; host KWin/active window remained untouched. Full private-KWin client
+  + portal/capture harness not yet built/tested (first attempt hit portal/fuse
+  noise and timeout; host unaffected). Gemini ask timed out again, no advice.
+  Helper `sendButton` also uses nextSerial; popup grab likely not relying on seat
+  implicit grab since helper bypasses seat (verify before changing serial space).
+
+## PhotoGIMP background drawing test (2026-12-20 ~21:36 local)
+
+- Added temporary KWin window rule (`wmclass=gimp`, substring, `acceptfocus=false`
+  force) and reconfigured KWin so PhotoGIMP's new window mapped without focus;
+  backup restored and KWin reconfigured after drawing (`kwinrulesrc` byte-identical).
+- Launched `/usr/bin/photogimp --no-splash` as pid 1272019; welcome dialog and
+  New Image dialog closed/driven via background `click` on GIMP windows; switched
+  to Paintbrush via `press_key b` (PhotoGIMP maps P to Paths), set brush Size
+  16.00 via right-dock spinbutton (`click` 1833,227 + ctrl+a + `16` + Enter).
+- Drew house on 1920x1080 canvas with 19 background `drag` strokes + knob click
+  (`route:synthetic_events`, `delivery.mode:background`, path kwin_target): walls,
+  roof triangle + overhang, chimney, door, window panes, ground line. All actions
+  observed_change true; user's active window stayed in Brave Origin and GIMP
+  `active:false` throughout. Temporary rule removed; GIMP remains open/inactive
+  with unsaved `*[Untitled]-1.0`. Verification screenshot:
+  `/tmp/opencode/gimp-house-small.png` (full `/tmp/opencode/gimp-house.png`).
+
+## Agent cursor overlay target-visibility fix (2026-12-20 evening)
+
+- User report: agent cursor overlay floats above all windows even when its target
+  is covered/in the background; should follow window visibility/layers.
+- Root cause: native Wayland layer-shell overlay (`platform-linux/src/wayland/overlay.rs`)
+  uses `Layer::Overlay` and ignores `OverlayCommand::PinAbove` / `pinned_wid`.
+- Implementation (protocol 4):
+  - KWin helper C++: bump `kProtocolVersion=4`, add `GetWindowExposure(uuid, x, y)`
+    using current desktop/activity/shown/ready/lock checks + `InputRedirection::findToplevel`
+    probes around hotspot (24 px); identifies `cua-agent-cursor` layer-shell scope.
+  - Rust `kwin_helper.rs`: `PROTOCOL_VERSION=4`, `EXPOSURE_PROTOCOL_VERSION=4`,
+    plugin `cua_kwin_target_helper_p4` with legacy p3 cleanup/unload, persistent
+    exposure worker (`cua-kwin-exposure` thread, persistent zbus connection),
+    `WindowExposure` parser.
+  - Rust `wayland/overlay.rs`: per-cursor `TargetExposureCache`, polls helper on
+    `PinAbove`/commands and every 120 ms while a pinned cursor is revealed; sets
+    `RenderStateCore.pinned_target_off_workspace` so hidden cursors paint
+    transparent/clear; trajectory probe uses destination hotspot.
+  - Build metadata updated (`build-local.sh`/`CMakeLists.txt`/`install.sh`, p4);
+    helper README/LINUX/DECISION docs updated; version bumped `.3`.
+  - Unit tests added for exposure gating/polling/unpin/fallback and parser; helper
+    build installed p4; overlay tests 44 pass; kwin_helper tests 7 pass.
+- Pending: release build finish, stage `.3`, restart daemon, load p4 (unloads p3),
+  live verify exposure and cursor hidden when GIMP covered / visible when exposed.
+- Follow-up fixes applied before final release build: `turn_on` unloads legacy p3
+  before writing p4 autostart (avoids `clear_autostart` deleting p4 key); query
+  failure preserves previous hidden state; desktop-scope click/drag/scroll and
+  keyboard actions send `Unpin` so stale window pins never hide desktop cursor.
+- Final verification (2026-12-20 ~22:30 local):
+  - Built release `0.76.5-nightly.20261220.3` (forgot correct binary path first,
+    re-staged `src/libs/cua-driver/rust/target/release/cua-driver` correctly),
+    restarted daemon; `cua-driver --version` = `.3`.
+  - First p4 build failed to load inside KWin (`LayerShellV1Window` meta-object
+    not exported). Removed that dependency; `findToplevel` already skips the
+    cursor overlay's empty input region; rebuilt p4 and migrated: p3 unloaded,
+    p4 loaded, `GetVersion`=4, status `loaded (protocol 4), starts with KWin`,
+    `kwinrc` only `cua_kwin_target_helper_p4Enabled=true`.
+  - `GetWindowExposure`: covered GIMP @ (600,650) -> `exposed:false`; active
+    OpenCode @ (600,650) -> `exposed:true`; point outside GIMP -> `exposed:false`.
+  - Live overlay buffer reads via KWin ScreenShot2 `CaptureWindow`: unpinned at
+    (1800,60) alpha bbox (1787,52,1823,92); pinned to active OpenCode @ (900,300)
+    alpha bbox (887,291,923,331); pinned to covered GIMP @ (600,650) alpha bbox
+    **None** (fully transparent); unpinned again visible; moved back to covered
+    GIMP at end -> alpha bbox None. Active window stayed OpenCode throughout.
+  - Tests: overlay 44 pass; kwin_helper 7 pass; desktop_click_arrival 6 pass;
+    kwin_helper_contract 7 pass. Skills synced.
