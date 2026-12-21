@@ -551,3 +551,117 @@ Audit sessions completed:
   future helper ABI bump/reload; public ActionResult projection does not expose
   raw hover_delivered/path fields (text summary and delivery route carry it);
   overlay timing test remains timing-flaky in this environment.
+
+## KWin target-window highlight border (2026-12-21)
+
+### Objective
+
+Add a visible highlighted border around the KWin window controlled by
+cua-driver, after consulting Gemini and verifying KWin API advice locally.
+
+### Advice and design decision
+
+- Gemini (`gj_23ea020ffacaf0dbf3d7`, chat, 8.8 KB) recommended an in-process
+  KWin effect rather than a separate layer-shell surface, because it gets
+  exact stacking/occlusion and zero-lag compositor tracking and creates no
+  input/focus surface. Its `paintWindow()` suggestion was corrected by local
+  KWin 6.8.4 source/header inspection: `paintWindow()` has no public
+  immediate-mode rectangle primitive; KWin exposes `KWin::OutlinedBorderItem`
+  (`scene/outlinedborderitem.h`), which is already used by KWin's own scene
+  graph. KWin effect `QuickSceneEffect`, `EffectFrame`, and global
+  `Workspace::outline()` were rejected (input grab/not public/shared QML).
+- Border = `OutlinedBorderItem` child of the target window's
+  `WindowItem::windowContainer()` (`z=1`), stroke inside frame (3 logical px,
+  session-colored, outer window radius minus thickness). Parent-child scene
+  structure gives automatic move/resize/transform/stacking tracking, natural
+  clipping under higher windows, and automatic hide on minimize/off-desktop/
+  activity/show-desktop/screen lock with no polling and no focus/input change.
+  Layer-shell border fallback was rejected (always-on-top floating over
+  occluders, polling delay, full-output SHM redraw, capture inclusion).
+
+### Changes (2026-12-21)
+
+- KWin helper protocol 6 / plugin `cua_kwin_target_helper_p6`:
+  `SetWindowBorder(cursor,uuid,optionsJson)`, `ClearWindowBorder(cursor)`,
+  `GetWindowBorders()`. Strict color/thickness validation; atomic replacement;
+  per-cursor independent borders; owner D-Bus watcher clears borders when the
+  driver connection dies; clear on window `closed`/destroyed/effect unload;
+  screen-lock refusal for Set; `SetWindowBorder` never activates/raises/
+  focuses/restacks/touches input. Updated CMakeLists/build-local/install.sh/
+  json/tests/README. `build-local.sh` built and installed p6; isolated headless
+  KWin smoke test passed (protocol 6 Set/Get/Clear, invalid options preserve
+  existing border, owner disconnect clears, target close clears). Main KWin
+  host was not reloaded by the helper agent.
+- Rust `platform-linux/src/wayland/kwin_helper.rs`: `PROTOCOL_VERSION=6`,
+  `BORDER_PROTOCOL_VERSION=6`, p6 effect/legacy p5 migration,
+  nonblocking process-persistent `cua-kwin-border` worker with persistent zbus
+  connection, desired/applied reconciliation, reconnect/reapply, 1 s
+  GetWindowBorders liveness verification; API `set_window_border`,
+  `clear_window_border`, `clear_all_window_borders`. 13 kwin_helper tests pass.
+- Rust `platform-linux/src/wayland/window_border.rs` + hooks: bridge maps
+  cursor/session key + synthetic window ID to helper border using
+  `session_fill_hex(key)`, gated on KWin/Wayland, `draws_cursor` (human-origin
+  suppression) and global overlay enabled (`--no-overlay` disables border).
+  `overlay::try_send_command_for` mirrors `PinAbove`/`Unpin` to border
+  show/clear; `overlay::remove_cursor` clears on session/runtime end; keyboard
+  positioning marks/clears for all sessions; explicit target marks in
+  `scroll`, `double_click`/`right_click` element paths, `invoke_menu`,
+  `bring_to_front`, `set_window_frame`, and KWin background `type_text`;
+  desktop pointer/keyboard branches clear previous target (`move_cursor`
+  desktop now also unpins; `scroll` desktop now Unpins unconditionally).
+- Version bumped to `0.76.5-nightly.20261220.5` (VERSION, Cargo.toml,
+  Cargo.lock workspace packages, stage_release.sh, README). Docs/skills updated
+  (README, kwin-window-capture, cursor-themes, action-support, RUNTIME, LINUX,
+  DECISION + runtime mirror, helper README).
+- New live verification harness `/tmp/opencode/border_probe.py` (solid-color
+  PyQt6 window with command-file resize/minimize/restore) and
+  `/tmp/opencode/live_border_test.py`.
+
+### Subagents (2026-12-21)
+
+| Task | Session | Status |
+| --- | --- | --- |
+| KWin 6.8 effect/scene border feasibility audit | ses_d692fa9ceffezbFvrqhg2B5UFl | done: OutlinedBorderItem child of windowContainer recommended |
+| Layer-shell border architecture audit | ses_d692fa9ceffd6Ts7xcJyM0ydyp | done: recommended helper scene item instead |
+| Border trigger/semantics audit | ses_d692fa9c7ffeHEhcpeywfWMDxg | done: Linux target tracker/PinAbove-Unpin lifecycle inventory |
+| Contract/docs/test touchpoints audit | ses_d692fa9c5ffe0gIe6WDFzaJ00o | done: protocol 6/p6 migration, capture/docs notes |
+| KWin helper p6 C++ implementation | ses_d691fd702ffeswqBAhhaBcq9Rc | done: p6 built/installed, isolated headless smoke passed |
+| Rust kwin_helper p6/worker | ses_d691fd701ffeVjH9Kpz65wCnn9 | done: worker + tests, 13/13 pass |
+
+### Verification (2026-12-21)
+
+- Release `0.76.5-nightly.20261220.5` built and staged
+  (`~/.cua-driver/packages/releases/0.76.5-nightly.20261220.5-x86_64-unknown-linux-gnu`),
+  daemon restarted; `cua-driver kwin-capture on` migrated p5→p6:
+  `kwin helper: loaded (protocol 6), starts with KWin`, qdbus `GetVersion` = 6,
+  `kwinrc` has only `cua_kwin_target_helper_p6Enabled=true`.
+- Live harness `/tmp/opencode/live_border_test.py` passed **12/12** checks on
+  native Wayland PyQt6 probes:
+  - Background click on probe A produced one border, exact session color
+    `#e85262` at all four frame edges (top/bottom/left/right pixel values
+    `232,82,98`), frame 640x448 at 640,302; active window remained probe A.
+  - Resize to 520x360 client (frame 520x388 at 700,332): border moved/resized
+    automatically with exact color; minimize hid border (background pixels
+    restored), restore brought exact border back.
+  - Second session target B produced independent border `#f784aa` at B's frame
+    640x448 at 640,302; ending B's session cleared only B, A's border remained;
+    no-target overlay `move_cursor` cleared A; final desktop capture had no
+    border. Occluded A border did not paint over covering B (B body pixels
+    remained `122,79,154`).
+- Supplementary live checks: background `type_text` marked C's border
+  (`#60daae`, active unchanged), window-target `move_cursor` marked border
+  (`#4ccce0`, exact edge pixels), `end_session` cleared; an existing D border
+  disappeared after daemon restart, confirming helper owner-disconnect cleanup.
+- Unit tests: `kwin_helper` 13 passed, `window_border` 2 passed; helper p6 built
+  locally and passed isolated headless KWin smoke test (protocol 6, Set/Get/
+  Clear, invalid options atomic preservation, owner disconnect, target close);
+  Python/shell helper tests py_compile/bash -n passed.
+
+- Full platform-linux suite: **1343 passed, 1 failed, 19 ignored**; the sole
+  failure is the pre-existing timing test
+  `overlay::tests::unreported_arrival_releases_the_waiter_after_the_cap`, which
+  passed when rerun with `WAYLAND_DISPLAY` unset and `DISPLAY=:0` (1 passed).
+- Installed skills synced from `rust/Skills/cua-driver` to
+  `~/.cua-driver/skills/cua-driver`; `cua-driver-fixes.patch` regenerated
+  (113 files, 1,591,269 bytes, reverse-apply check OK) and root changes
+  committed.

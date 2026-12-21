@@ -792,7 +792,7 @@ index 2bb27c6..9ce60cb 100644
              "enum": [
                "accessibility",
 diff --git a/libs/cua-driver/docs/action-support.md b/libs/cua-driver/docs/action-support.md
-index fafb181..d93c83f 100644
+index fafb181..7f3ea8c 100644
 --- a/libs/cua-driver/docs/action-support.md
 +++ b/libs/cua-driver/docs/action-support.md
 @@ -79,7 +79,7 @@ are capabilities, not one uniform API.
@@ -800,33 +800,42 @@ index fafb181..d93c83f 100644
  | niri | Run [`39243725489`](https://github.com/ayagmar/cua/actions/runs/39243725489) at `48ad4918fc43d9e3dcc0b0365d4973a35d48e3e9` passed all 132 declared outcomes on nested niri 26.04: 84 deliveries and 48 exact refusals. The lane runs niri's winit backend inside a headless cage with one 1920x1080 output, animations off, `prefer-no-csd`, and floating harness windows. A capture smoke at scale 1.5 passed 8/8. Window identity is niri's window id from its IPC socket, used only when the socket's peer is the compositor serving `WAYLAND_DISPLAY`. Activation is niri `FocusWindow`, read back from IPC, and foreground actions give focus back to the previously focused window, except `right_click` and `set_value`: as on Sway they leave the target focused, because giving focus back closes the menu they opened. Before niri is recognised, a session probe that times out refuses the call rather than taking the generic Wayland routes. Floating windows get window capture and window-coordinate pointer input from niri's floating geometry; tiled windows get both on niri releases that report `tile_pos_in_workspace_view` for them (niri#4711, after 26.04), while they intersect the workspace view. Display capture applies the output transform. Text, keys, and chords go out on niri's own keymap through a virtual keyboard (not wtype); characters the layout lacks go on spare keys of a temporary keymap, and niri's keymap is restored afterwards. Focus is checked before every key. On releases before niri#4711, tiled windows have no IPC position: window capture (without niri#4599's toplevel source) and window-coordinate pointer input refuse and name `get_desktop_state`. Desktop-scope pointer input on niri takes pixels of the frame `get_desktop_state` shows: the single output, or with several outputs their bounding box, where a point in a gap between outputs refuses. The driver does not prove that screenshot is still current, and a `capture_id` binds only the frame's size, so a click after a same-size layout change, such as two equal outputs swapping places, is not refused. Unit tests and a nested smoke cover this path, not this matrix. `coordinate_frame:"desktop"` with a window target refuses. `list_windows` gives tiled windows bounds on releases that report their position; before that they have none and are reported on screen only while the active window of a shown workspace. | Needs niri 25.08 or later; older releases are recognized and refused. niri releases after 26.04 carry `ext_foreign_toplevel_image_capture_source_manager_v1` (niri#4599), so window capture uses that exact toplevel source when it is advertised; 26.04 has no per-toplevel capture protocol, so placed windows are cropped from the output. niri has no RemoteDesktop/libei, so there is no background input, and the libei/portal recovery is refused. Overlapping floating windows refuse the affected point or output crop, because niri IPC has no stacking order; the niri#4599 toplevel source copies the window's own content, so it captures a covered window instead of refusing. Floating windows are treated as hidden behind a fullscreen tile when the active tile is the output's size, because niri 26.04 IPC has no fullscreen flag. niri IPC reports where a window will be, not where an animation currently draws it, and reports no animation state. Window-coordinate input and window capture first re-read niri's layout, at most five reads 30 ms apart, until two consecutive reads agree on the window, refusing a window that keeps moving; they then check it again before every event. A window still animating can still be checked at its destination, and a move away and back between two reads is not detected. niri also scrolls its view without an event for `center-column`, `center-visible-columns`, `center-window`, and a view gesture that ends on the same column; nothing detects that. Layer-shell surfaces (bars, notifications, launchers) are not in niri IPC, so one drawn over a window can take a click or appear in its capture. With several outputs, screenshots, screen size, window capture, `get_desktop_state` and desktop-scope input work (the desktop frame is the outputs' bounding box, composed from each output); window-coordinate pointer input still refuses. Element frames are published only when the app's accessible frame is niri's window size. With niri's default client-side decorations, GTK 3 and Chromium frames include shadow margins niri does not report, so those windows have no element frames; `prefer-no-csd` fixes GTK 3. When frames are deliberately omitted, `get_window_state` reports `frame_suppressed` and `frame_suppressed_reason` separately from a timed-out bounds phase, and the CSD reason names `prefer-no-csd`. Multi-window apps whose accessible roots do not uniquely match their niri titles publish no element tokens. A click train (at most 3 clicks) is checked before every press and a scroll before every tick; once one has landed, a failed check stops the rest with `click stopped after i of n presses` or `scroll stopped after i of n ticks`. A `drag` rechecks the target window's place and the pointer space before every motion; if either changed, it releases the button where the pointer is and stops with `drag stopped after i of n motions`. A held button (`mouse_button_down`, then `mouse_drag`) rereads the pointer space before every motion; if an output was added or rescaled, the drag stops and the button is released where the pointer was. Every Wayland wait of a niri capture or pointer action has a deadline, so a niri that stops answering ends the call instead of hanging it; once a call has timed out or its client cancelled it, its worker sends no further input (including a held `mouse_button_down`/`mouse_drag` pointer), a button it pressed is released, and focus it took goes back to the window that had it; the next desktop action waits until that worker has stopped, for at most 12 s counted from when the timed-out call ended, then refuses with `input_busy` saying a previous call's input is still finishing; retry once it has stopped; a worker that never stops keeps later desktop actions refusing until the driver restarts. niri can move focus between the check and a key, so one key can reach a newly focused window; the error then says so. The driver does not check whether the session is locked: a locked niri reports no focused window, so keyboard and window-addressed pointer input refuse, but desktop-scope pointer input and capture are not refused. Chromium cuts text outside the Basic Multilingual Plane to 16 bits (😀 arrived as U+F600). Browser identity routes work on niri for placed windows: `browser_prepare` attaches an existing Chrome profile, and `get_browser_state`/`browser_navigate` bind exactly for floating windows (and tiled windows on niri#4711). An unplaced tiled window on 26.04 stays a read-only heuristic binding, so mutations refuse. The embedded Electron browser row is the exact refusal `browser_wrong_target_refused`. No XWayland variant ran. |
  | GNOME/Mutter | A real GNOME 46 Wayland run passed the full GTK3 matrix, 31/31. The WinRects helper supplies stable window ids, frame and buffer geometry, stacking, verified activation, stage capture, and the compositor cursor. AT-SPI handles semantic actions; persistent portal/libei sessions deliver foreground PX click, right/double click, drag, scroll, type, key, and hotkey. Background rows either deliver through AT-SPI with focus and leak guards or return the declared exact refusal. On a scaled output, `get_screen_size`, `get_desktop_state` and desktop input share Mutter's logical layout (from `zxdg_output_manager_v1`), and helper window captures are resized to the window's logical frame, so a pixel read off either screenshot is the point clicked; a headless GNOME 48 Shell at 100%, 150% and 200% confirmed it. | The helper requires installation plus one Shell-session restart. Without it, target-bound foreground input refuses. Portal video and a shared Electron/Tauri GNOME run remain open. |
 -| KDE/KWin | A Plasma 6 Wayland session has a live-validated Cua-owned native KWin identity adapter: trusted in-process helper, opaque KWin-lifetime tokens, exact PID-and-token window lookup, active/minimized metadata, and live-window token pruning. Separately, when the operator turns it on with [`cua-driver kwin-capture on`](kwin-window-capture.md#turning-it-on-and-off) (off by default), Plasma window management and `org.kde.KWin.ScreenShot2` give exact geometry, stacking, and owner, a capture of one exact window even when covered, and `bring_to_front` on that window. A container run on a virtual output covered this on KWin 6.3.6, 6.6.6, and 6.8.2; the canonical desktop matrix has not. | KWin portal/libei delivery is focus-bound, so activation plus read-back alone cannot stop focus changing before KWin processes the input. Raw target-addressed keyboard and pointer actions therefore run only in the foreground with the helper's input gate (protocol 2) loaded: a KWin input filter lets the driver's own libei events reach only the target window or its transients, and holds back the rest, which fails the call with `input_interrupted`. Without the gate they are refused, and background raw input is always refused. Covered by a headless KWin 6.6.6 harness, not the canonical matrix. The ABI-specific helper remains optional and is currently obtained by a host build. |
-+| KDE/KWin | With `cua-driver kwin-capture on`, KWin window management + ScreenShot2 provide exact geometry/identity, covered and live visible capture, and `bring_to_front`. With the protocol-5 helper loaded, background target-addressed click/drag/scroll/keyboard use per-window Wayland streams (protocol 3+ input) without activation, background hover/held-hover and relative pointer use protocol 5, and foreground raw input uses the input gate (protocol 2). | KWin portal/libei delivery is still focus-bound, so foreground target input needs the helper's input gate or refuses. Background streams are per-client (one synthetic pointer focus per client; all Xwayland windows share that client). Hover-only state may require the live visible capture path; covered/hidden windows keep isolated capture. Helper ABI is versioned and rebuilt per KWin/Qt; older helpers fall back to their capabilities. |
++| KDE/KWin | With `cua-driver kwin-capture on`, KWin window management + ScreenShot2 provide exact geometry/identity, covered and live visible capture, and `bring_to_front`. With the protocol-6 helper loaded, background target-addressed click/drag/scroll/keyboard use per-window Wayland streams (protocol 3+ input) without activation, background hover/held-hover and relative pointer use protocol 5, foreground raw input uses the input gate (protocol 2), and controlled windows get a native session-colored highlight border drawn inside their frame (covered by higher windows; hidden on minimize/off-desktop/lock; cleared on desktop action/session end; no focus/input change). | KWin portal/libei delivery is still focus-bound, so foreground target input needs the helper's input gate or refuses. Background streams are per-client (one synthetic pointer focus per client; all Xwayland windows share that client). Hover-only state may require the live visible capture path; covered/hidden windows keep isolated capture. The highlight border appears in composited captures and live window captures. Helper ABI is versioned and rebuilt per KWin/Qt; older helpers fall back to their capabilities. |
  | Nested `cua-compositor` | The optional backend owns its nested session and is covered by typed shared, native, and capture catalogs. Run `29197643541` passed native GTK3 31/31; run `29197887387` passed capture/scope 5/5. Full shared run `29199596935` passed 26/36 Electron rows before the occluded-subtree and wheel-frame repairs. | The lane remains experimental. The accepted full shared run still has 10 failures; focused replacement runs reduce that set but do not promote the environment. Unicode text and a canonical parallel-drag row remain unproven. This private route is not evidence of a stock-Wayland capability. |
  
  PX background left-click rows may resolve the screen point to an actionable
 diff --git a/libs/cua-driver/docs/cursor-themes.md b/libs/cua-driver/docs/cursor-themes.md
-index d2c62f9..3f52f41 100644
+index d2c62f9..27b10c1 100644
 --- a/libs/cua-driver/docs/cursor-themes.md
 +++ b/libs/cua-driver/docs/cursor-themes.md
-@@ -122,6 +122,13 @@ duration drive the same shared pointer-anchor transform on macOS, Windows, X11,
+@@ -122,6 +122,22 @@ duration drive the same shared pointer-anchor transform on macOS, Windows, X11,
  and supported Wayland input routes, so the synthetic cursor follows the held
  gesture instead of moving only after release.
  
-+On KDE/KWin Wayland with the KWin helper (protocol 5), a cursor pinned to a
++On KDE/KWin Wayland with the KWin helper (protocol 6), a cursor pinned to a
 +target window is hidden while that window is covered by another window,
 +minimized, or on another virtual desktop/activity, and reappears when the
 +window is exposed again. The overlay re-checks visibility every 120 ms while a
 +pinned cursor is shown. Unpinned desktop-scope cursors keep the existing
 +top-of-screen behavior.
 +
++The same helper draws a 3 px session-colored highlight border inside the frame
++of the window the session is controlling. It is a native KWin scene child, so
++it follows window movement/resizing and stacking without polling and is covered
++by higher windows; minimize, another desktop/activity and screen lock hide it.
++Desktop/no-target actions and session end clear it. It never changes focus,
++activation or input, and appears in composited captures (including live
++`get_window_state` and inside-frame `CaptureWindow` captures). Separate
++sessions keep separate borders. `--no-overlay` disables it.
++
  The cursor is a visual aid for people watching an agent. It is not a security
  indicator, an authorization prompt, or evidence that a tool call succeeded.
  Authorization is enforced separately.
 diff --git a/libs/cua-driver/docs/kwin-window-capture.md b/libs/cua-driver/docs/kwin-window-capture.md
-index 163c807..72a771c 100644
+index 163c807..2a0bdad 100644
 --- a/libs/cua-driver/docs/kwin-window-capture.md
 +++ b/libs/cua-driver/docs/kwin-window-capture.md
-@@ -9,9 +9,10 @@ The native KWin capture adapter uses Plasma window-management UUIDs and
+@@ -9,9 +9,11 @@ The native KWin capture adapter uses Plasma window-management UUIDs and
  the exact UUID through Plasma window management and confirm the window's state
  from KWin, and they send no global input afterwards.
  
@@ -836,11 +845,12 @@ index 163c807..72a771c 100644
 +The optional Cua KWin helper is not required for capture. The adapter alone
 +does not enable KWin raw keyboard or pointer input: background streams require
 +the protocol-3+ helper (protocol 5 adds hover, relative pointer and whole-frame
-+exposure), while foreground raw input requires the helper's input gate.
++exposure; protocol 6 adds the target-window highlight border), while foreground
++raw input requires the helper's input gate.
  
  ## Input limitations
  
-@@ -20,13 +21,22 @@ action or targeted editable-text operation can still work without raw input.
+@@ -20,13 +22,22 @@ action or targeted editable-text operation can still work without raw input.
  A control with no usable semantic action gets no pointer fallback, and a native
  window ID never reaches X11 injection.
  
@@ -852,7 +862,7 @@ index 163c807..72a771c 100644
 -nothing. Without the gate it returns `foreground_unavailable`, and restarting
 -AT-SPI does not change that. See
 +Background pointer/keyboard input is available when the Cua KWin helper
-+(protocol 3+, with protocol 5 for the newest features) is loaded: the helper
++(protocol 3+, with protocol 6 for the newest features) is loaded: the helper
 +posts `wl_pointer`/`wl_keyboard` directly to the target window's client
 +resources without focus or activation, including
 +background hover (`move_cursor` with `pid`+`window_id`, held until the next KWin
@@ -870,18 +880,47 @@ index 163c807..72a771c 100644
  [the helper's README](../kwin-target-helper/README.md). Only `bring_to_front`
  checks the window's current PID, and it returns `foreground_unavailable` when
  another process owns the window.
-@@ -57,8 +67,9 @@ it was on become unknown ids, so the next call refuses them and the caller lists
+@@ -57,11 +68,38 @@ it was on become unknown ids, so the next call refuses them and the caller lists
  windows again.
  
  `on` also loads the Cua KWin helper, when it is installed, and has KWin start
 -it with every session (`cua_kwin_target_helperEnabled=true` under `[Plugins]`
 -in `kwinrc`). `off` unloads it and removes that entry. `status` prints a
-+it with every session (`cua_kwin_target_helper_p5Enabled=true` under `[Plugins]`
-+in `kwinrc`). Older p4/p3/legacy helper ids are unloaded and their autostart
++it with every session (`cua_kwin_target_helper_p6Enabled=true` under `[Plugins]`
++in `kwinrc`). Older p5/p4/p3/legacy helper ids are unloaded and their autostart
 +keys cleared during migration. `off` unloads it and removes that entry. `status` prints a
  `kwin helper:` line that says whether the helper is installed, loaded, and set
  to start, and what to run when it is not.
  
++## Target-window highlight
++
++The protocol-6 helper highlights the window the current driver session is
++controlling. Window-targeted pointer, keyboard, activation, menu and
++background actions mark the target; targeting another window replaces the
++mark, while a desktop/no-target action, `end_session`, or runtime cleanup
++clears it. The stroke uses the session's stable cursor color, is 3 logical
++pixels wide and sits just inside the window's frame (`OutlinedBorderItem`
++parented to the target's KWin scene item). It is drawn in the compositor's
++window stack, so moves, resizes, window transforms, partial occlusion by
++higher windows, minimize, virtual desktop/Activity changes, show-desktop and
++screen lock all behave automatically without polling. The border never
++activates, raises, focuses or changes input/stacking state and is non-input;
++separate sessions keep separate borders on the same or different windows.
++
++The driver sends border updates asynchronously over a persistent D-Bus
++connection owned by the daemon, so tool calls do not wait on the helper. If
++the driver restarts or disconnects, the helper clears that connection's
++borders. The border is part of the composited scene: it can appear in
++`get_desktop_state` and in live composited `get_window_state` captures, and an
++inside stroke also appears in isolated `CaptureWindow` captures. Starting the
++daemon with `--no-overlay` disables it. The helper also exposes
++`SetWindowBorder(cursor, uuid, optionsJson)`, `ClearWindowBorder(cursor)` and
++`GetWindowBorders()` for diagnostics; see
++[the helper README](../kwin-target-helper/README.md).
++
+ A screenshot Deny saved in the desktop portal (`xdg-desktop-portal` permission
+ store, table `screenshot`) keeps the adapter off, because `ScreenShot2` doesn't
+ consult the portal itself. A permission store that doesn't answer counts as a
 diff --git a/libs/cua-driver/docs/runtime-decision-layer.md b/libs/cua-driver/docs/runtime-decision-layer.md
 new file mode 100644
 index 0000000..76a9a04
@@ -1422,7 +1461,7 @@ index 0000000..76a9a04
 +return {session, route: r.route, attempted: r.attempted};
 +```
 diff --git a/libs/cua-driver/kwin-target-helper/CMakeLists.txt b/libs/cua-driver/kwin-target-helper/CMakeLists.txt
-index 1169151..c1f65e4 100644
+index 1169151..54914cd 100644
 --- a/libs/cua-driver/kwin-target-helper/CMakeLists.txt
 +++ b/libs/cua-driver/kwin-target-helper/CMakeLists.txt
 @@ -16,8 +16,8 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
@@ -1430,18 +1469,18 @@ index 1169151..c1f65e4 100644
  set(KDE_INSTALL_QTPLUGINDIR "${CMAKE_INSTALL_LIBDIR}/qt6/plugins")
  
 -kcoreaddons_add_plugin(cua_kwin_target_helper
-+kcoreaddons_add_plugin(cua_kwin_target_helper_p5
++kcoreaddons_add_plugin(cua_kwin_target_helper_p6
      SOURCES kwin_target_helper.cpp
      INSTALL_NAMESPACE "kwin/effects/plugins")
 -target_compile_features(cua_kwin_target_helper PRIVATE cxx_std_20)
 -target_link_libraries(cua_kwin_target_helper PRIVATE KWin::kwin Qt6::Core Qt6::DBus)
-+target_compile_features(cua_kwin_target_helper_p5 PRIVATE cxx_std_23)
-+target_link_libraries(cua_kwin_target_helper_p5 PRIVATE KWin::kwin Qt6::Core Qt6::DBus wayland-server)
++target_compile_features(cua_kwin_target_helper_p6 PRIVATE cxx_std_23)
++target_link_libraries(cua_kwin_target_helper_p6 PRIVATE KWin::kwin Qt6::Core Qt6::DBus wayland-server)
 diff --git a/libs/cua-driver/kwin-target-helper/README.md b/libs/cua-driver/kwin-target-helper/README.md
-index 8a1285b..2d9d499 100644
+index 8a1285b..3e3c80d 100644
 --- a/libs/cua-driver/kwin-target-helper/README.md
 +++ b/libs/cua-driver/kwin-target-helper/README.md
-@@ -7,13 +7,28 @@ or Qt ABI.
+@@ -7,13 +7,33 @@ or Qt ABI.
  
  The helper provides trusted KWin window identity and state metadata: stable
  opaque tokens, PID, geometry, active/minimized state, and stacking order.
@@ -1464,17 +1503,22 @@ index 8a1285b..2d9d499 100644
 +whole-frame exposure (live hover-accurate capture safety), the `hover` and
 +`relative` `SendBatch` operations (motion-only absolute hover and
 +`zwp_relative_pointer_v1` motion), and `has_relative_pointer` in `OpenStream`
-+replies. The helper exposes no window activation.
++replies. Protocol 6 adds per-cursor highlighted window borders
++(`SetWindowBorder`, `ClearWindowBorder`, `GetWindowBorders`), drawn inside the
++running KWin effect as a `KWin::OutlinedBorderItem` child of the target
++window's scene container. Borders follow frame geometry and border radius,
++inherit the window's scene visibility, and change no activation, focus,
++stacking or input state. The helper exposes no window activation.
  
  ## Requirements
  
 -- KDE Plasma/KWin 6 with a matching KWin development package
-+- KDE Plasma/KWin 6 (built and verified against KWin 6.8.4) with a matching KWin development package
++- KDE Plasma/KWin 6.8 or newer (built and verified against KWin 6.8.4); protocol 6 uses KWin's `OutlinedBorderItem` scene API and matching development headers
 +- Wayland server development headers (`wayland-server`, part of the KWin dev stack)
  - Qt 6 development files
  - ECM/KF6CoreAddons development files
  - CMake 3.21 or newer
-@@ -23,15 +38,21 @@ Install the distribution's matching development packages (their names vary;
+@@ -23,15 +43,22 @@ Install the distribution's matching development packages (their names vary;
  `tests/Containerfile*` list them for Ubuntu, Debian and Fedora), then run:
  
  ```bash
@@ -1489,30 +1533,31 @@ index 8a1285b..2d9d499 100644
 -nothing needs repeating after a login. `cua-driver kwin-capture status` shows
 -whether the helper is installed, loaded, and set to start. `./install.sh
 ---uninstall` turns it off and removes it.
-+The plugin id/protocol-5 filename is `cua_kwin_target_helper_p5`. A rebuild
++The plugin id/protocol-6 filename is `cua_kwin_target_helper_p6`. A rebuild
 +after KWin/Qt upgrades needs KWin to load the fresh library: KWin's
 +`QPluginLoader` keeps an already-loaded plugin library mapped for the process
 +lifetime, so either log out/in (whole Plasma session reload) or load a fresh
 +plugin id. `cua-driver kwin-capture on` (in the Rust driver) migrates from the
-+legacy `p4`/`p3` helper plugin ids, unloading them and clearing their `kwinrc`
-+autostart keys before loading `p5`. That command loads the helper into the
-+running KWin and has KWin start it with every session, so nothing needs
++legacy `p5`/`p4`/`p3` helper plugin ids, unloading them and clearing their
++`kwinrc` autostart keys before loading `p6`. That command loads the helper into
++the running KWin and has KWin start it with every session, so nothing needs
 +repeating after a login. `cua-driver kwin-capture
 +status` shows whether the helper is installed, loaded, and set to start.
-+`./install.sh --uninstall` turns it off and removes it.
++`./install.sh --uninstall` turns it off and removes it, along with any legacy
++`p6`/`p5`/`p4`/`p3` helper plugin files.
  
  Run `./install.sh` again after a KWin upgrade: KWin loads only a helper built
  for its own version, and the status then reads "installed but not loaded".
-@@ -47,7 +68,7 @@ until the session runs that KWin. Log out and back in, then check
+@@ -47,7 +74,7 @@ until the session runs that KWin. Log out and back in, then check
  The script installs one file in KWin's effect plugin namespace:
  
  ```text
 -<qt6 plugin dir>/kwin/effects/plugins/cua_kwin_target_helper.so
-+<qt6 plugin dir>/kwin/effects/plugins/cua_kwin_target_helper_p5.so
++<qt6 plugin dir>/kwin/effects/plugins/cua_kwin_target_helper_p6.so
  ```
  
  To build without installing:
-@@ -74,6 +95,44 @@ The exported D-Bus surface:
+@@ -74,6 +101,110 @@ The exported D-Bus surface:
  | `GetInputGate(id)` | 2 | how many events the gate let through and held back |
  | `DisarmInput(id)` | 2 | the same counts, and removes the gate |
  | `CloseInput()` | 2 | refuses new gates until the caller's connection closes, or an error while a gate is armed or another caller holds the close |
@@ -1523,6 +1568,72 @@ index 8a1285b..2d9d499 100644
 +| `GetKeymap()` | 3 | active XKB keymap text, used by the driver to plan modifier/key presses for background typing |
 +| `GetWindowExposure(uuid, x, y)` | 4 | whether a window is on the current desktop/activity, shown, ready, unlocked, and unobscured at the desktop point (probing the cursor footprint around it) for the agent-cursor overlay's visibility gate |
 +| `GetWindowExposureRect(uuid)` | 5 | whole-frame exposure for live hover-accurate capture: returns `known`, `on_current_desktop`, `on_current_activity`, `shown`, `ready`, `locked`, `minimized`, `exclude_from_capture`, the target `frame` geometry (`frame_x`/`frame_y`/`frame_w`/`frame_h`), and `fully_exposed`; rejects any other visible window or popup stacked over the target frame while allowing the target's own transient children, desktop background and the agent-cursor overlay |
++| `SetWindowBorder(cursor, uuid, optionsJson)` | 6 | set (or replace) the highlighted inside-frame border for normalized `cursor` around live client window `uuid`; `optionsJson` is empty or an object with optional `color` (QColor string, alpha > 0, default `#3CA0E8`) and `thickness` (1..16 logical px, default 3); replies `ok`, `cursor`, `uuid`, normalized `color` (`#rrggbb`/`#aarrggbb`), `thickness`, `frame` and `visible`, or `{"error":"..."}`; refused while the screen is locked |
++| `ClearWindowBorder(cursor)` | 6 | remove only normalized `cursor`'s border, idempotently; replies `ok`, `cursor`, `cleared` (true if one existed); works while locked |
++| `GetWindowBorders()` | 6 | JSON array of current borders sorted by cursor key, each with `cursor`, `uuid`, normalized `color`, `thickness`, `frame` and `visible` |
++
++## Background window borders (protocol 6)
++
++`SetWindowBorder` attaches a `KWin::OutlinedBorderItem` as a child of
++`window->windowItem()->windowContainer()` inside the running KWin effect. The
++container's local origin is the target's `frameGeometry()` top-left, so the
++border follows window movement automatically and stays inside the target
++window's scene subtree. The stroke is drawn inside the frame: for thickness
++`t` logical pixels, the item's inner rectangle is
++`RectF(t, t, w - 2*t, h - 2*t)` and `OutlinedBorderItem` inflates it by `t`,
++giving geometry `(0, 0, w, h)` in container-local coordinates. Corner radii
++come from the target's `borderRadius()` (top-left, top-right, bottom-right,
++bottom-left); each inner radius is `max(0, outer - t)`. The item has `z = 1`
++so it draws above the window's surface and decoration children. `t` is not
++multiplied by output scale; KWin's renderer scales logical pixels. If the
++frame is invalid/non-finite or `w <= 2*t` or `h <= 2*t`, the border is hidden
++(`setVisible(false)`) rather than given a negative rectangle, and it becomes
++visible again when `frameGeometryChanged` reports a valid size.
++`frameGeometryChanged` and `borderRadiusChanged` recompute geometry and
++outline. The border does not change `frameGeometry()`.
++
++Visibility and stacking are inherited from the scene tree. Because the item is
++a child of the window's `WindowItem`, it is hidden automatically when the
++window is minimized, hidden or shown-desktop, on another virtual desktop or
++activity, or behind the lock screen, and it stacks with the target window
++instead of floating above other apps. (Set is refused while the screen is
++locked, just like `OpenStream`; Clear and Get keep working.) The helper never
++activates, raises, focuses, restacks, or changes input state or seat state;
++it only modifies scene-item state on KWin's main thread with no nested loops
++or blocking calls.
++
++Multiple cursors each own an independent border (empty cursor normalizes to
++`default`; cursor keys are limited to 1024 characters). Validation and new
++item construction complete before an existing border for the same cursor is
++replaced, so a malformed option, unknown key, non-finite/out-of-range
++thickness, invalid or fully transparent color, missing window or locked screen
++leaves an existing border untouched. Options JSON must be empty or an object;
++unknown keys are rejected. Normalized colors use `QColor::name()` lowercase
++`#rrggbb` when opaque and `#aarrggbb` when translucent. Error replies contain
++only `{"error":"..."}`.
++
++Each border records its caller's D-Bus service name (unless invoked outside
++D-Bus, where owner cleanup is skipped) and a per-owner `QDBusServiceWatcher`
++clears all borders owned by that service when the connection unregisters.
++The driver uses a persistent D-Bus connection, but a crashed/short-lived
++client cannot leave a border behind. Borders are also removed when the target
++window emits `closed` or is destroyed (connections are guarded by a per-border
++id so an old window can never clear a newer border for the same cursor), when
++`ClearWindowBorder` clears them, and in both the effect destructor and
++`TargetApi` destructor before D-Bus unregistration, alongside
++`releaseAllStreams`. The helper owns each `OutlinedBorderItem` through a
++`std::unique_ptr` (KWin's `Item` tree does not own via QObject); removal hides,
++detaches and deletes the item while the scene container is alive. If
++`QObject::destroyed` is ever reached after the scene container itself has been
++destroyed (normally `closed` runs first), the helper refuses to dereference the
++stale visual parent.
++
++Capture implications: the border is a normal composited scene item inside the
++window's scene subtree, so the inside stroke appears in live/composited screen
++captures and in KWin `CaptureWindow` output for that window whenever the
++border is set. It does not extend the frame or window bounds; it paints over
++the outermost `t` logical pixels of the window. Remove the border with
++`ClearWindowBorder` before taking captures that must not include it.
 +
 +## Background streams (protocol 3, extended in protocol 5)
 +
@@ -1557,7 +1668,7 @@ index 8a1285b..2d9d499 100644
  
  ## Input safety boundary
  
-@@ -137,11 +196,10 @@ on Ubuntu and Debian and `libXtst` on Fedora.
+@@ -137,11 +268,18 @@ on Ubuntu and Debian and `libXtst` on Fedora.
  
  The suite checks that typing, a pixel click and a key press reach the named
  window while another window is active (typing and a click also for the Xwayland
@@ -1568,19 +1679,27 @@ index 8a1285b..2d9d499 100644
 -pixel click reads first.
 +window), that foreground input uses the helper input gate, that background
 +input reaches only the named window while the other stays untouched, and that
-+foreground input is refused once the helper is unloaded. It needs podman or
-+docker, and `/dev/dri` for the window capture the pixel click reads first.
++foreground input is refused once the helper is unloaded. It requires protocol
++6 and also validates the border API without pixel assertions: invalid
++window/options rejection, default cursor/style normalization, sorted
++`GetWindowBorders`, atomic preservation of an existing border after failed
++updates, and idempotent `ClearWindowBorder`. `tests/session.sh` expects protocol
++6 status text and the `cua_kwin_target_helper_p6` plugin id/autostart key. The
++suite needs podman or docker, and `/dev/dri` for the window capture the pixel
++click reads first. Note that protocol 6 uses KWin 6.8's `OutlinedBorderItem`
++API, so container images based on older KWin releases need matching KWin 6.8+
++development headers.
  
  The headless KWin runs with its Wayland and screenshot permission checks off,
  because those read KDE's application cache, which the throwaway session never
 diff --git a/libs/cua-driver/kwin-target-helper/build-local.sh b/libs/cua-driver/kwin-target-helper/build-local.sh
 new file mode 100755
-index 0000000..f8887ae
+index 0000000..ff0cbbf
 --- /dev/null
 +++ b/libs/cua-driver/kwin-target-helper/build-local.sh
 @@ -0,0 +1,62 @@
 +#!/usr/bin/env bash
-+# Build the Cua KWin target helper (protocol 5) against the installed KWin/Qt
++# Build the Cua KWin target helper (protocol 6) against the installed KWin/Qt
 +# and install it into the user Qt plugin path. No root needed.
 +#
 +# Usage:
@@ -1588,17 +1707,17 @@ index 0000000..f8887ae
 +#   CUA_KWIN_HELPER_PLUGIN=name ./build-local.sh
 +#   CUA_KWIN_HELPER_NO_SWITCH=1 ./build-local.sh   # build + install only
 +#
-+# The legacy p4 plugin id is not built here; the Rust driver unloads it while
-+# migrating to the current p5 plugin.
++# The legacy p5/p4/p3 plugin ids are not built here; the Rust driver unloads
++# them while migrating to the current p6 plugin.
 +#
 +# Run again after any KWin or Qt upgrade. KWin's QPluginLoader keeps an
 +# already-loaded plugin library mapped for the life of the process, so a
-+# rebuilt p5.so is picked up at the next login/KWin restart; a protocol bump
++# rebuilt p6.so is picked up at the next login/KWin restart; a protocol bump
 +# requires a fresh plugin id configured in both this script and the Rust driver.
 +set -euo pipefail
 +here="$(cd "$(dirname "$0")" && pwd)"
 +moc="${QT6_MOC:-/usr/lib/qt6/moc}"
-+plugin_name="${CUA_KWIN_HELPER_PLUGIN:-cua_kwin_target_helper_p5}"
++plugin_name="${CUA_KWIN_HELPER_PLUGIN:-cua_kwin_target_helper_p6}"
 +plugin_dir="${HOME}/.local/lib/qt6/plugins/kwin/effects/plugins"
 +out="$(mktemp -d)"
 +trap 'rm -rf "$out"' EXIT
@@ -1642,7 +1761,7 @@ index 0000000..f8887ae
 +    cua-driver kwin-capture on
 +fi
 diff --git a/libs/cua-driver/kwin-target-helper/install.sh b/libs/cua-driver/kwin-target-helper/install.sh
-index 38d4b55..e8be5ed 100755
+index 38d4b55..ffe4340 100755
 --- a/libs/cua-driver/kwin-target-helper/install.sh
 +++ b/libs/cua-driver/kwin-target-helper/install.sh
 @@ -8,7 +8,7 @@
@@ -1650,7 +1769,7 @@ index 38d4b55..e8be5ed 100755
  set -euo pipefail
  here="$(cd "$(dirname "$0")" && pwd)"
 -plugin=kwin/effects/plugins/cua_kwin_target_helper.so
-+plugin=kwin/effects/plugins/cua_kwin_target_helper_p5.so
++plugin=kwin/effects/plugins/cua_kwin_target_helper_p6.so
  
  as_root() {
    if [ "$(id -u)" = 0 ]; then "$@"
@@ -1660,7 +1779,7 @@ index 38d4b55..e8be5ed 100755
    switch off
 -  for dir in /usr/lib/*/qt6/plugins /usr/lib/qt6/plugins /usr/lib64/qt6/plugins; do
 -    if [ -e "$dir/$plugin" ]; then as_root rm "$dir/$plugin"; fi
-+  for name in cua_kwin_target_helper_p5.so cua_kwin_target_helper_p4.so cua_kwin_target_helper_p3.so cua_kwin_target_helper.so; do
++  for name in cua_kwin_target_helper_p6.so cua_kwin_target_helper_p5.so cua_kwin_target_helper_p4.so cua_kwin_target_helper_p3.so cua_kwin_target_helper.so; do
 +    if [ -e "$HOME/.local/lib/qt6/plugins/kwin/effects/plugins/$name" ]; then
 +      rm -f "$HOME/.local/lib/qt6/plugins/kwin/effects/plugins/$name"
 +    fi
@@ -1671,10 +1790,10 @@ index 38d4b55..e8be5ed 100755
    exit
  fi
 diff --git a/libs/cua-driver/kwin-target-helper/kwin_target_helper.cpp b/libs/cua-driver/kwin-target-helper/kwin_target_helper.cpp
-index 24cb5d7..479ac03 100644
+index 24cb5d7..f9648eb 100644
 --- a/libs/cua-driver/kwin-target-helper/kwin_target_helper.cpp
 +++ b/libs/cua-driver/kwin-target-helper/kwin_target_helper.cpp
-@@ -11,13 +11,42 @@
+@@ -11,17 +11,63 @@
  // can move. The gate closes it: KWin runs this filter on its main thread for
  // each event, after it has resolved the event's focus and before any window
  // receives the event, so the check and the delivery cannot be separated.
@@ -1700,8 +1819,20 @@ index 24cb5d7..479ac03 100644
 +//
 +// Protocol v5 adds whole-frame exposure (GetWindowExposureRect), hover and
 +// relative-pointer SendBatch operations, and has_relative_pointer in
-+// OpenStream replies. The earlier p4 plugin id is a legacy installation that
-+// the Rust driver migrates away from; this source builds only p5.
++// OpenStream replies.
++//
++// Protocol v6 adds per-cursor highlighted window borders. SetWindowBorder
++// attaches a KWin::OutlinedBorderItem to the target window's
++// WindowItem::windowContainer() inside the running KWin effect, drawn as an
++// inside-the-frame stroke that follows the window's frame geometry and border
++// radius. The scene item inherits the window's visibility (virtual desktops,
++// activities, minimize, hidden and lock screen), follows its stacking, and is
++// removed when the window closes or the owning D-Bus connection disappears.
++// It changes only scene-item state: it never activates, raises, focuses,
++// restacks, or changes input state. ClearWindowBorder and GetWindowBorders
++// work at any time; SetWindowBorder is refused while the screen is locked.
++// The earlier p5/p4/p3 plugin ids are legacy installations that the Rust
++// driver migrates away from; this source builds only p6.
  
  #include <kwin/core/inputdevice.h>
  #include <kwin/effect/effect.h>
@@ -1709,6 +1840,10 @@ index 24cb5d7..479ac03 100644
  #include <kwin/input_event.h>
 +#include <kwin/keyboard_input.h>
  #include <kwin/pointer_input.h>
++#include <kwin/scene/borderoutline.h>
++#include <kwin/scene/borderradius.h>
++#include <kwin/scene/outlinedborderitem.h>
++#include <kwin/scene/windowitem.h>
 +#include <kwin/wayland/clientconnection.h>
 +#include <kwin/wayland/display.h>
  #include <kwin/wayland/seat.h>
@@ -1717,19 +1852,26 @@ index 24cb5d7..479ac03 100644
  #include <kwin/wayland_server.h>
  #include <kwin/window.h>
  #include <kwin/workspace.h>
-@@ -31,18 +60,36 @@
+ 
++#include <QColor>
+ #include <QDBusConnection>
+ #include <QDBusConnectionInterface>
+ #include <QDBusContext>
+@@ -31,18 +77,40 @@
  #include <QJsonArray>
  #include <QJsonDocument>
  #include <QJsonObject>
 +#include <QJsonValue>
 +#include <QPointer>
  #include <QSet>
++#include <QStringList>
  #include <QtMath>
  #include <QUuid>
- 
++#include <QVector>
++
 +#include <wayland-server-core.h>
 +#include <wayland-server-protocol.h>
-+
+ 
  #include <algorithm>
 +#include <chrono>
 +#include <cmath>
@@ -1743,7 +1885,9 @@ index 24cb5d7..479ac03 100644
  constexpr auto kService = "org.cua.KWinTarget";
  constexpr auto kPath = "/org/cua/KWinTarget";
 -constexpr quint32 kProtocolVersion = 2;
-+constexpr quint32 kProtocolVersion = 5;
++constexpr quint32 kProtocolVersion = 6;
++constexpr int kMaxCursorLength = 1024;
++constexpr double kDefaultBorderThickness = 3.0;
 +constexpr auto kRelativePointerInterface = "zwp_relative_pointer_v1";
 +// zwp_relative_pointer_v1 has one event, relative_motion (opcode 0). It is not
 +// part of wayland-server-protocol.h, so it is posted with raw resources.
@@ -1755,7 +1899,7 @@ index 24cb5d7..479ac03 100644
  
  // Only devices of Cua Driver's own libei clients can be gated, so no caller
  // can use the gate to hold back another program's input.
-@@ -53,6 +100,75 @@ QString toJson(const QJsonObject &object)
+@@ -53,6 +121,184 @@ QString toJson(const QJsonObject &object)
      return QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
  }
  
@@ -1822,6 +1966,115 @@ index 24cb5d7..479ac03 100644
 +    };
 +}
 +
++QString normalizeCursorKey(const QString &cursor, QString *error)
++{
++    const QString key = cursor.isEmpty() ? QStringLiteral("default") : cursor;
++    if (key.size() > kMaxCursorLength) {
++        if (error) {
++            *error = QStringLiteral("cursor is too long (maximum %1 characters)")
++                .arg(kMaxCursorLength);
++        }
++        return QString();
++    }
++    return key;
++}
++
++QString normalizedBorderColor(const QColor &color)
++{
++    return color.alpha() == 255 ? color.name(QColor::HexRgb)
++                                : color.name(QColor::HexArgb);
++}
++
++bool parseBorderOptions(const QString &optionsJson,
++                        QColor *color,
++                        double *thickness,
++                        QString *error)
++{
++    QColor parsedColor = QColor::fromString(QStringLiteral("#3CA0E8"));
++    double parsedThickness = kDefaultBorderThickness;
++    if (!optionsJson.trimmed().isEmpty()) {
++        QJsonParseError parseError{};
++        const auto document = QJsonDocument::fromJson(optionsJson.toUtf8(), &parseError);
++        if (parseError.error != QJsonParseError::NoError) {
++            *error = QStringLiteral("options must be valid JSON");
++            return false;
++        }
++        if (!document.isObject()) {
++            *error = QStringLiteral("options must be a JSON object");
++            return false;
++        }
++        const auto options = document.object();
++        for (auto it = options.constBegin(); it != options.constEnd(); ++it) {
++            if (it.key() != QLatin1String("color")
++                && it.key() != QLatin1String("thickness")) {
++                *error = QStringLiteral("unknown border option '%1'").arg(it.key());
++                return false;
++            }
++        }
++        if (options.contains(QStringLiteral("color"))) {
++            const auto value = options.value(QStringLiteral("color"));
++            if (!value.isString()) {
++                *error = QStringLiteral("color must be a string");
++                return false;
++            }
++            const QColor candidate = QColor::fromString(value.toString());
++            if (!candidate.isValid()) {
++                *error = QStringLiteral("color is not valid");
++                return false;
++            }
++            if (candidate.alpha() <= 0) {
++                *error = QStringLiteral("color alpha must be greater than 0");
++                return false;
++            }
++            parsedColor = candidate;
++        }
++        if (options.contains(QStringLiteral("thickness"))) {
++            const auto value = options.value(QStringLiteral("thickness"));
++            if (!value.isDouble()) {
++                *error = QStringLiteral("thickness must be a number");
++                return false;
++            }
++            const double candidate = value.toDouble();
++            if (!std::isfinite(candidate) || candidate < 1.0 || candidate > 16.0) {
++                *error = QStringLiteral("thickness must be a finite number between 1 and 16");
++                return false;
++            }
++            parsedThickness = candidate;
++        }
++    }
++    *color = parsedColor;
++    *thickness = parsedThickness;
++    return true;
++}
++
++bool computeBorderGeometry(KWin::Window *window,
++                           const QColor &color,
++                           double thickness,
++                           KWin::RectF *innerRect,
++                           KWin::BorderOutline *outline)
++{
++    if (!window) {
++        return false;
++    }
++    const KWin::RectF frame = window->frameGeometry();
++    const qreal t = thickness;
++    if (!finiteRect(frame) || frame.width() <= 2.0 * t || frame.height() <= 2.0 * t) {
++        return false;
++    }
++    const KWin::BorderRadius outer = window->borderRadius();
++    const auto innerCorner = [t](qreal value) {
++        return std::isfinite(value) ? std::max<qreal>(0.0, value - t) : 0.0;
++    };
++    // BorderRadius corners are top-left, top-right, bottom-right, bottom-left.
++    const KWin::BorderRadius innerRadius(innerCorner(outer.topLeft()),
++                                         innerCorner(outer.topRight()),
++                                         innerCorner(outer.bottomRight()),
++                                         innerCorner(outer.bottomLeft()));
++    *outline = KWin::BorderOutline(t, color, innerRadius);
++    *innerRect = KWin::RectF(t, t, frame.width() - 2.0 * t, frame.height() - 2.0 * t);
++    return true;
++}
++
 +bool containsPoint(const KWin::RectF &rect, const QPointF &point)
 +{
 +    return point.x() >= rect.x() && point.x() < rect.x() + rect.width() && point.y() >= rect.y()
@@ -1831,7 +2084,7 @@ index 24cb5d7..479ac03 100644
  // `window` is `target` or one of its transient children (a menu, popup or
  // dialog of the target), which is where the target's own input goes.
  bool belongsTo(const KWin::Window *window, const KWin::Window *target)
-@@ -66,6 +182,15 @@ bool belongsTo(const KWin::Window *window, const KWin::Window *target)
+@@ -66,6 +312,15 @@ bool belongsTo(const KWin::Window *window, const KWin::Window *target)
      return false;
  }
  
@@ -1847,7 +2100,7 @@ index 24cb5d7..479ac03 100644
  KWin::Window *keyboardFocus()
  {
      auto server = KWin::waylandServer();
-@@ -95,6 +220,128 @@ KWin::Window *pointerFocus()
+@@ -95,6 +350,128 @@ KWin::Window *pointerFocus()
      return input && input->pointer() ? input->pointer()->focus() : nullptr;
  }
  
@@ -1976,10 +2229,24 @@ index 24cb5d7..479ac03 100644
  struct Arm
  {
      quint64 id = 0;
-@@ -112,6 +359,15 @@ struct Arm
+@@ -112,6 +489,29 @@ struct Arm
      QSet<quint32> droppedButtons;
  };
  
++struct WindowBorder
++{
++    quint64 id = 0;
++    QString cursor;
++    QString owner;
++    QUuid uuid;
++    QPointer<KWin::Window> window;
++    QPointer<KWin::Item> container;
++    QColor color;
++    double thickness = kDefaultBorderThickness;
++    std::unique_ptr<KWin::OutlinedBorderItem> item;
++    QVector<QMetaObject::Connection> connections;
++};
++
 +struct ExposureBasics
 +{
 +    bool onCurrentDesktop = false;
@@ -1992,12 +2259,13 @@ index 24cb5d7..479ac03 100644
  class InputGate : public KWin::InputEventFilter
  {
  public:
-@@ -231,6 +487,24 @@ class TargetApi : public QObject, protected QDBusContext
+@@ -231,6 +631,40 @@ class TargetApi : public QObject, protected QDBusContext
  public:
      InputGate gate;
  
 +    ~TargetApi() override
 +    {
++        releaseAllBorders();
 +        releaseAllStreams();
 +        qDeleteAll(m_streamWatchers);
 +        m_streamWatchers.clear();
@@ -2014,10 +2282,25 @@ index 24cb5d7..479ac03 100644
 +        }
 +    }
 +
++    // Remove every border scene item and its watcher before the helper leaves
++    // KWin or its D-Bus surface is unregistered.
++    void releaseAllBorders()
++    {
++        const auto cursors = m_borders.keys();
++        for (const QString &cursor : cursors) {
++            clearBorderForCursor(cursor);
++        }
++        const auto watchers = m_borderWatchers;
++        m_borderWatchers.clear();
++        for (QDBusServiceWatcher *watcher : watchers) {
++            delete watcher;
++        }
++    }
++
  public slots:
      Q_SCRIPTABLE quint32 GetVersion()
      {
-@@ -244,6 +518,7 @@ public slots:
+@@ -244,6 +678,7 @@ public slots:
          for (KWin::Window *window : liveWindows) {
              if (window && window->isClient() && !window->isDeleted()) {
                  liveIds.insert(window->internalId());
@@ -2025,7 +2308,7 @@ index 24cb5d7..479ac03 100644
              }
          }
          for (auto it = m_tokens.begin(); it != m_tokens.end();) {
-@@ -260,6 +535,7 @@ public slots:
+@@ -260,6 +695,7 @@ public slots:
                  continue;
              }
              const auto frame = window->frameGeometry();
@@ -2033,7 +2316,7 @@ index 24cb5d7..479ac03 100644
              QJsonObject record;
              record["token"] = static_cast<qint64>(tokenFor(window->internalId()));
              record["uuid"] = window->internalId().toString(QUuid::WithoutBraces);
-@@ -270,6 +546,14 @@ public slots:
+@@ -270,6 +706,14 @@ public slots:
              record["y"] = qRound(frame.y());
              record["w"] = qRound(frame.width());
              record["h"] = qRound(frame.height());
@@ -2048,7 +2331,7 @@ index 24cb5d7..479ac03 100644
              record["active"] = window->isActive();
              record["minimized"] = window->isMinimized();
              record["stacking"] = window->stackingOrder();
-@@ -291,6 +575,372 @@ public slots:
+@@ -291,6 +735,523 @@ public slots:
          return toJson(state);
      }
  
@@ -2203,6 +2486,157 @@ index 24cb5d7..479ac03 100644
 +        reply["frame"] = rectJson(target->frameGeometry());
 +        reply["client"] = rectJson(target->clientGeometry());
 +        return toJson(reply);
++    }
++
++    // Draw (or replace) the highlighted border for `cursor` around the live
++    // client window `window`. `optionsJson` is empty or a JSON object with
++    // optional `color` (QColor string, alpha > 0; default #3CA0E8) and
++    // `thickness` (finite number 1..16 logical pixels; default 3). The border
++    // is a KWin::OutlinedBorderItem child of the window's scene container,
++    // drawn strictly inside the frame. It changes no input, focus, activation
++    // or stacking state. Refused while the screen is locked; Clear/Get remain
++    // available then.
++    Q_SCRIPTABLE QString SetWindowBorder(const QString &cursor,
++                                         const QString &window,
++                                         const QString &optionsJson)
++    {
++        QJsonObject reply;
++        QString cursorError;
++        const QString key = normalizeCursorKey(cursor, &cursorError);
++        if (key.isNull()) {
++            reply["error"] = cursorError;
++            return toJson(reply);
++        }
++        if (KWin::waylandServer() && KWin::waylandServer()->isScreenLocked()) {
++            reply["error"] = QStringLiteral("the screen is locked");
++            return toJson(reply);
++        }
++        QColor color;
++        double thickness = kDefaultBorderThickness;
++        QString optionsError;
++        if (!parseBorderOptions(optionsJson, &color, &thickness, &optionsError)) {
++            reply["error"] = optionsError;
++            return toJson(reply);
++        }
++        const auto target = windowFor(window);
++        if (!target) {
++            reply["error"] = QStringLiteral("no live window has this id");
++            return toJson(reply);
++        }
++        auto *windowItem = target->windowItem();
++        KWin::Item *container = windowItem ? windowItem->windowContainer() : nullptr;
++        if (!container) {
++            reply["error"] = QStringLiteral("the window has no scene container");
++            return toJson(reply);
++        }
++
++        KWin::RectF innerRect;
++        KWin::BorderOutline outline;
++        const bool validFrame = computeBorderGeometry(target, color, thickness, &innerRect, &outline);
++        std::unique_ptr<KWin::OutlinedBorderItem> item;
++        if (validFrame) {
++            item = std::make_unique<KWin::OutlinedBorderItem>(innerRect, outline, container);
++        } else {
++            // Keep a hidden item so a later resize can recover; never give the
++            // border item a negative rectangle.
++            item = std::make_unique<KWin::OutlinedBorderItem>(
++                KWin::RectF(), KWin::BorderOutline(), container);
++        }
++        item->setZ(1);
++        item->setVisible(validFrame);
++
++        auto *border = new WindowBorder();
++        border->id = m_nextBorder++;
++        border->cursor = key;
++        border->owner = calledFromDBus() ? message().service() : QString();
++        border->uuid = target->internalId();
++        border->window = target;
++        border->container = container;
++        border->color = color;
++        border->thickness = thickness;
++        border->item = std::move(item);
++
++        // Validation and item construction succeeded; replace any existing
++        // border for this cursor only now. Keep the owner watcher when it is
++        // the same owner so no stale watcher callback outlives the swap.
++        WindowBorder *previous = m_borders.take(key);
++        const QString previousOwner = previous ? previous->owner : QString();
++        if (previous) {
++            destroyBorderItem(previous);
++            delete previous;
++        }
++        m_borders.insert(key, border);
++        watchBorderOwner(border->owner);
++        if (previousOwner != border->owner) {
++            pruneBorderOwnerWatcher(previousOwner);
++        }
++
++        const quint64 id = border->id;
++        border->connections
++            << connect(target, &KWin::Window::frameGeometryChanged, this,
++                       [this, key, id](const KWin::RectF &) {
++                           if (auto *current = m_borders.value(key, nullptr);
++                               current && current->id == id) {
++                               updateBorderGeometry(current);
++                           }
++                       });
++        border->connections
++            << connect(target, &KWin::Window::borderRadiusChanged, this,
++                       [this, key, id]() {
++                           if (auto *current = m_borders.value(key, nullptr);
++                               current && current->id == id) {
++                               updateBorderGeometry(current);
++                           }
++                       });
++        border->connections
++            << connect(target, &KWin::Window::closed, this, [this, key, id]() {
++                   if (auto *current = m_borders.value(key, nullptr);
++                       current && current->id == id) {
++                       clearBorderForCursor(key);
++                   }
++               });
++        border->connections
++            << connect(target, &QObject::destroyed, this, [this, key, id]() {
++                   if (auto *current = m_borders.value(key, nullptr);
++                       current && current->id == id) {
++                       clearBorderForCursor(key);
++                   }
++               });
++
++        reply = borderJson(border);
++        reply["ok"] = true;
++        return toJson(reply);
++    }
++
++    // Remove only `cursor`'s border. Idempotent; also usable while locked.
++    Q_SCRIPTABLE QString ClearWindowBorder(const QString &cursor)
++    {
++        QJsonObject reply;
++        QString error;
++        const QString key = normalizeCursorKey(cursor, &error);
++        if (key.isNull()) {
++            reply["error"] = error;
++            return toJson(reply);
++        }
++        const bool cleared = clearBorderForCursor(key);
++        reply["ok"] = true;
++        reply["cursor"] = key;
++        reply["cleared"] = cleared;
++        return toJson(reply);
++    }
++
++    // Current borders as a compact JSON array sorted by cursor key.
++    Q_SCRIPTABLE QString GetWindowBorders()
++    {
++        QStringList cursors = m_borders.keys();
++        std::sort(cursors.begin(), cursors.end());
++        QJsonArray borders;
++        for (const QString &cursor : cursors) {
++            if (WindowBorder *border = m_borders.value(cursor, nullptr)) {
++                borders.append(borderJson(border));
++            }
++        }
++        return QString::fromUtf8(QJsonDocument(borders).toJson(QJsonDocument::Compact));
 +    }
 +
 +    // Create (or reuse) a background input stream for the client owning
@@ -2421,7 +2855,7 @@ index 24cb5d7..479ac03 100644
      // Gate the libei devices of `client` (the name its libei handshake gave,
      // which must start with "cua-driver") to the window with KWin internal id
      // `window`. Only one gate is armed at a time. The gate lasts until the
-@@ -423,6 +1073,797 @@ private:
+@@ -423,6 +1384,909 @@ private:
          }
      }
  
@@ -2447,6 +2881,118 @@ index 24cb5d7..479ac03 100644
 +            flushClients();
 +        });
 +        m_streamWatchers.insert(owner, watcher);
++    }
++
++    void updateBorderGeometry(WindowBorder *border)
++    {
++        if (!border || !border->item || !border->window) {
++            return;
++        }
++        KWin::RectF innerRect;
++        KWin::BorderOutline outline;
++        if (!computeBorderGeometry(border->window.data(), border->color, border->thickness,
++                                   &innerRect, &outline)) {
++            border->item->setVisible(false);
++            return;
++        }
++        // The item's geometry is outline.inflate(innerRect), which equals
++        // (0, 0, frame.width(), frame.height()) in windowContainer-local
++        // coordinates. Thickness stays in logical pixels; KWin's renderer
++        // applies output scale.
++        border->item->setOutline(outline);
++        border->item->setInnerRect(innerRect);
++        border->item->setVisible(true);
++    }
++
++    QJsonObject borderJson(const WindowBorder *border) const
++    {
++        QJsonObject record;
++        record["cursor"] = border->cursor;
++        record["uuid"] = border->uuid.toString(QUuid::WithoutBraces);
++        record["color"] = normalizedBorderColor(border->color);
++        record["thickness"] = border->thickness;
++        const KWin::Window *window = border->window.data();
++        record["frame"] = rectJson(window ? window->frameGeometry() : KWin::RectF());
++        record["visible"] = border->item && border->item->isVisible();
++        return record;
++    }
++
++    void watchBorderOwner(const QString &owner)
++    {
++        if (owner.isEmpty() || m_borderWatchers.contains(owner)) {
++            return;
++        }
++        auto *watcher = new QDBusServiceWatcher(
++            owner, connection(), QDBusServiceWatcher::WatchForUnregistration, this);
++        connect(watcher, &QDBusServiceWatcher::serviceUnregistered, this, [this, owner] {
++            const auto cursors = m_borders.keys();
++            for (const QString &cursor : cursors) {
++                WindowBorder *border = m_borders.value(cursor, nullptr);
++                if (border && border->owner == owner) {
++                    clearBorderForCursor(cursor);
++                }
++            }
++            if (auto it = m_borderWatchers.find(owner); it != m_borderWatchers.end()) {
++                it.value()->deleteLater();
++                m_borderWatchers.erase(it);
++            }
++        });
++        m_borderWatchers.insert(owner, watcher);
++    }
++
++    void pruneBorderOwnerWatcher(const QString &owner)
++    {
++        if (owner.isEmpty()) {
++            return;
++        }
++        for (WindowBorder *border : std::as_const(m_borders)) {
++            if (border && border->owner == owner) {
++                return;
++            }
++        }
++        if (auto it = m_borderWatchers.find(owner); it != m_borderWatchers.end()) {
++            it.value()->deleteLater();
++            m_borderWatchers.erase(it);
++        }
++    }
++
++    static void destroyBorderItem(WindowBorder *border)
++    {
++        for (const QMetaObject::Connection &connection : std::as_const(border->connections)) {
++            QObject::disconnect(connection);
++        }
++        border->connections.clear();
++        if (!border->item) {
++            return;
++        }
++        if (border->container) {
++            border->item->setVisible(false);
++            border->item->setParentItem(nullptr);
++            border->item.reset();
++        } else {
++            // KWin destroys Window's scene members before QObject::destroyed
++            // fires, so the Item visual parent may already be gone. Item keeps
++            // a raw parent pointer and Item::~Item() would dereference it;
++            // release instead of touching the stale scene parent. Normal
++            // window closure is handled earlier by Window::closed, which
++            // detaches and deletes the item while the container is alive.
++            (void)border->item.release();
++        }
++    }
++
++    bool clearBorderForCursor(const QString &cursor)
++    {
++        auto it = m_borders.find(cursor);
++        if (it == m_borders.end()) {
++            return false;
++        }
++        WindowBorder *border = it.value();
++        m_borders.erase(it);
++        const QString owner = border->owner;
++        destroyBorderItem(border);
++        delete border;
++        pruneBorderOwnerWatcher(owner);
++        return true;
 +    }
 +
 +    void ensureStats(KWin::Window *window)
@@ -3219,7 +3765,7 @@ index 24cb5d7..479ac03 100644
      static bool hasDevice(const QString &client)
      {
          const auto prefix = client + QLatin1Char(' ');
-@@ -459,6 +1900,14 @@ private:
+@@ -459,6 +2323,18 @@ private:
      std::unique_ptr<QDBusServiceWatcher> m_closer;
      // Watches the D-Bus connection that armed the gate.
      std::unique_ptr<QDBusServiceWatcher> m_owner;
@@ -3231,21 +3777,26 @@ index 24cb5d7..479ac03 100644
 +    // Monotonic microsecond timestamp shared by relative-pointer events.
 +    quint64 m_lastRelativeTimestampUs = 0;
 +    QHash<QString, QDBusServiceWatcher *> m_streamWatchers;
++    // Protocol 6 window borders, keyed by normalized cursor name.
++    QHash<QString, WindowBorder *> m_borders;
++    quint64 m_nextBorder = 1;
++    QHash<QString, QDBusServiceWatcher *> m_borderWatchers;
  };
  
  class KwinTargetHelperEffect : public KWin::Effect
-@@ -486,6 +1935,9 @@ public:
+@@ -486,6 +2362,10 @@ public:
          if (!m_exported) {
              return;
          }
-+        // Release synthetic keys/buttons and send pointer/keyboard leave before
-+        // the helper leaves KWin.
++        // Remove border scene items and release synthetic keys/buttons, and
++        // send pointer/keyboard leave before the helper leaves KWin.
++        m_api.releaseAllBorders();
 +        m_api.releaseAllStreams();
          KWin::input()->uninstallInputEventFilter(&m_api.gate);
          auto bus = QDBusConnection::sessionBus();
          bus.unregisterObject(QString::fromLatin1(kPath));
 diff --git a/libs/cua-driver/kwin-target-helper/kwin_target_helper.json b/libs/cua-driver/kwin-target-helper/kwin_target_helper.json
-index a4d765b..bb6e0de 100644
+index a4d765b..8fd6970 100644
 --- a/libs/cua-driver/kwin-target-helper/kwin_target_helper.json
 +++ b/libs/cua-driver/kwin-target-helper/kwin_target_helper.json
 @@ -1,7 +1,7 @@
@@ -3253,12 +3804,12 @@ index a4d765b..bb6e0de 100644
    "KPlugin": {
      "Name": "Cua KWin Target Helper",
 -    "Description": "Provides trusted KWin window identity metadata for Cua Driver, and an input gate that lets Cua Driver's own input reach only the window it names.",
-+    "Description": "Provides trusted KWin window identity metadata, target-bound input gating, background per-window Wayland input streams with hover and relative-pointer motion, change observation, and point/whole-frame exposure queries for Cua Driver.",
++    "Description": "Provides trusted KWin window identity metadata, target-bound input gating, background per-window Wayland input streams with hover and relative-pointer motion, per-cursor highlighted window borders drawn inside the running effect, change observation, and point/whole-frame exposure queries for Cua Driver.",
      "License": "MIT",
      "EnabledByDefault": false
    },
 diff --git a/libs/cua-driver/kwin-target-helper/tests/driver_test.py b/libs/cua-driver/kwin-target-helper/tests/driver_test.py
-index 5811036..671ddfe 100644
+index 5811036..f96cfda 100644
 --- a/libs/cua-driver/kwin-target-helper/tests/driver_test.py
 +++ b/libs/cua-driver/kwin-target-helper/tests/driver_test.py
 @@ -195,7 +195,7 @@ check(
@@ -3288,29 +3839,29 @@ index 5811036..671ddfe 100644
  # 8. Without the helper's gate, foreground input is refused and nothing is sent.
  dbus.Interface(bus.get_object("org.kde.KWin", "/Effects"), "org.kde.kwin.Effects").unloadEffect(
 -    "cua_kwin_target_helper"
-+    "cua_kwin_target_helper_p5"
++    "cua_kwin_target_helper_p6"
  )
  time.sleep(0.5)
  activate("B")
 diff --git a/libs/cua-driver/kwin-target-helper/tests/gate_test.py b/libs/cua-driver/kwin-target-helper/tests/gate_test.py
-index d147e89..4ea1812 100644
+index d147e89..3f01d87 100644
 --- a/libs/cua-driver/kwin-target-helper/tests/gate_test.py
 +++ b/libs/cua-driver/kwin-target-helper/tests/gate_test.py
 @@ -161,6 +161,7 @@ def centre(title):
  
  
  print("version", int(helper.GetVersion()))
-+assert int(helper.GetVersion()) >= 5, "helper protocol 5 required"
++assert int(helper.GetVersion()) >= 6, "helper protocol 6 required"
  drv = Client("cua-driver 4242")
  other = Client("other-tool")
  print(
-@@ -174,6 +175,28 @@ def check(name, ok, detail):
+@@ -174,6 +175,113 @@ def check(name, ok, detail):
      print(("PASS" if ok else "FAIL"), name, detail)
  
  
 +exposure = json.loads(str(helper.GetWindowExposureRect(win("A")["uuid"])))
 +check(
-+    "0 protocol 5 GetWindowExposureRect reply",
++    "0 protocol 6 GetWindowExposureRect reply",
 +    exposure.get("known") is True
 +    and all(
 +        key in exposure
@@ -3330,11 +3881,96 @@ index d147e89..4ea1812 100644
 +)
 +
 +
++def set_border(cursor, title_or_uuid, options):
++    title = title_or_uuid
++    target = win(title)["uuid"] if title in ("A", "B", "X") else title
++    return json.loads(str(helper.SetWindowBorder(cursor, target, options)))
++
++
++border_a = win("A")["uuid"]
++border_b = win("B")["uuid"]
++probe_border = set_border("probe", "A", "{}")
++check(
++    "0a protocol 6 SetWindowBorder default reply",
++    probe_border.get("ok") is True
++    and probe_border.get("cursor") == "probe"
++    and probe_border.get("uuid") == border_a
++    and probe_border.get("color") == "#3ca0e8"
++    and probe_border.get("thickness") == 3.0
++    and all(k in probe_border for k in ("frame", "visible"))
++    and isinstance(probe_border.get("visible"), bool),
++    probe_border,
++)
++bad_window = set_border("probe", "00000000-0000-0000-0000-000000000000", "{}")
++check(
++    "0b SetWindowBorder unknown window rejected",
++    "error" in bad_window,
++    bad_window,
++)
++bad_options = [
++    "{",
++    "[]",
++    '{"unknown":1}',
++    '{"color":"#00000000"}',
++    '{"color":"not-a-colour"}',
++    '{"color":1}',
++    '{"thickness":0.5}',
++    '{"thickness":17}',
++    '{"thickness":"3"}',
++]
++bad_replies = [set_border("probe", "A", options) for options in bad_options]
++still_borders = json.loads(str(helper.GetWindowBorders()))
++check(
++    "0c SetWindowBorder rejects invalid options and preserves existing border",
++    all("error" in r for r in bad_replies)
++    and any(
++        b.get("cursor") == "probe"
++        and b.get("uuid") == border_a
++        and b.get("color") == "#3ca0e8"
++        and b.get("thickness") == 3.0
++        for b in still_borders
++    ),
++    (bad_replies, still_borders),
++)
++styled_border = set_border("", "B", '{"color":"#80ff0000","thickness":4.5}')
++check(
++    "0d SetWindowBorder normalizes default cursor and style",
++    styled_border.get("ok") is True
++    and styled_border.get("cursor") == "default"
++    and styled_border.get("uuid") == border_b
++    and styled_border.get("color") == "#80ff0000"
++    and styled_border.get("thickness") == 4.5,
++    styled_border,
++)
++borders = json.loads(str(helper.GetWindowBorders()))
++check(
++    "0e GetWindowBorders returns borders sorted by cursor",
++    [b.get("cursor") for b in borders] == ["default", "probe"],
++    borders,
++)
++clear_probe = json.loads(str(helper.ClearWindowBorder("probe")))
++clear_probe_again = json.loads(str(helper.ClearWindowBorder("probe")))
++clear_default = json.loads(str(helper.ClearWindowBorder("")))
++remaining_borders = json.loads(str(helper.GetWindowBorders()))
++check(
++    "0f ClearWindowBorder is idempotent and removes only its cursor",
++    clear_probe.get("ok") is True
++    and clear_probe.get("cleared") is True
++    and clear_probe_again.get("ok") is True
++    and clear_probe_again.get("cleared") is False
++    and clear_default.get("ok") is True
++    and clear_default.get("cursor") == "default"
++    and clear_default.get("cleared") is True
++    and remaining_borders == [],
++    (clear_probe, clear_probe_again, clear_default, remaining_borders),
++)
++
++
  activate("A")
  fresh()
  a = arm("A")
 diff --git a/libs/cua-driver/kwin-target-helper/tests/session.sh b/libs/cua-driver/kwin-target-helper/tests/session.sh
-index bb4c2ab..fa1def9 100755
+index bb4c2ab..cfd30d5 100755
 --- a/libs/cua-driver/kwin-target-helper/tests/session.sh
 +++ b/libs/cua-driver/kwin-target-helper/tests/session.sh
 @@ -65,11 +65,11 @@ if [ -x "$driver" ]; then
@@ -3342,12 +3978,12 @@ index bb4c2ab..fa1def9 100755
    start_kwin
    helper_up "KWin did not start the helper again" true
 -  "$driver" kwin-capture status | grep -qx 'kwin helper: loaded (protocol 2), starts with KWin' ||
-+  "$driver" kwin-capture status | grep -qx 'kwin helper: loaded (protocol 5), starts with KWin' ||
++  "$driver" kwin-capture status | grep -qx 'kwin helper: loaded (protocol 6), starts with KWin' ||
      { echo "kwin-capture status does not report the helper" >&2; "$driver" kwin-capture status >&2; exit 1; }
  else
    helper_up "KWin did not load the helper" \
 -    "$qdbus" org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect cua_kwin_target_helper
-+    "$qdbus" org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect cua_kwin_target_helper_p5
++    "$qdbus" org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect cua_kwin_target_helper_p6
  fi
  events="$work/events.log"
  GDK_BACKEND=wayland python3 "$tests/keylog.py" A "$events" >/dev/null 2>&1 &
@@ -3356,18 +3992,18 @@ index bb4c2ab..fa1def9 100755
    # Off must unload a loaded helper and leave KWin with nothing to start.
    helper_up "KWin did not load the helper again" \
 -    "$qdbus" org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect cua_kwin_target_helper
-+    "$qdbus" org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect cua_kwin_target_helper_p5
++    "$qdbus" org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect cua_kwin_target_helper_p6
    "$driver" kwin-capture off >/dev/null || { echo "kwin-capture off failed" >&2; status=1; }
    if "$qdbus" org.cua.KWinTarget /org/cua/KWinTarget GetVersion >/dev/null 2>&1; then
      echo "kwin-capture off left the helper loaded" >&2; status=1
    fi
 -  if grep -q cua_kwin_target_helperEnabled "$HOME/.config/kwinrc"; then
-+  if grep -q cua_kwin_target_helper_p5Enabled "$HOME/.config/kwinrc"; then
++  if grep -q cua_kwin_target_helper_p6Enabled "$HOME/.config/kwinrc"; then
      echo "kwin-capture off left the helper set to start with KWin" >&2; status=1
    fi
  fi
 diff --git a/libs/cua-driver/rust/Cargo.lock b/libs/cua-driver/rust/Cargo.lock
-index 40089fe..76af207 100644
+index 40089fe..29754f2 100644
 --- a/libs/cua-driver/rust/Cargo.lock
 +++ b/libs/cua-driver/rust/Cargo.lock
 @@ -1208,7 +1208,7 @@ dependencies = [
@@ -3375,7 +4011,7 @@ index 40089fe..76af207 100644
  [[package]]
  name = "cua-cursor-motion"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.4"
++version = "0.76.5-nightly.20261220.5"
  dependencies = [
   "serde",
   "serde_json",
@@ -3384,7 +4020,7 @@ index 40089fe..76af207 100644
  [[package]]
  name = "cua-driver"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.4"
++version = "0.76.5-nightly.20261220.5"
  dependencies = [
   "aes",
   "anyhow",
@@ -3393,7 +4029,7 @@ index 40089fe..76af207 100644
  [[package]]
  name = "cua-driver-bindgen"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.4"
++version = "0.76.5-nightly.20261220.5"
  dependencies = [
   "cbindgen",
   "uniffi",
@@ -3402,7 +4038,7 @@ index 40089fe..76af207 100644
  [[package]]
  name = "cua-driver-contract"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.4"
++version = "0.76.5-nightly.20261220.5"
  dependencies = [
   "schemars",
   "serde",
@@ -3411,7 +4047,7 @@ index 40089fe..76af207 100644
  [[package]]
  name = "cua-driver-core"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.4"
++version = "0.76.5-nightly.20261220.5"
  dependencies = [
   "anyhow",
   "async-trait",
@@ -3428,7 +4064,7 @@ index 40089fe..76af207 100644
  [[package]]
  name = "cua-driver-e2e"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.4"
++version = "0.76.5-nightly.20261220.5"
  dependencies = [
   "base64",
   "core-foundation",
@@ -3437,7 +4073,7 @@ index 40089fe..76af207 100644
  [[package]]
  name = "cua-driver-sdk"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.4"
++version = "0.76.5-nightly.20261220.5"
  dependencies = [
   "async-trait",
   "core-foundation",
@@ -3446,7 +4082,7 @@ index 40089fe..76af207 100644
  [[package]]
  name = "cua-driver-testkit"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.4"
++version = "0.76.5-nightly.20261220.5"
  dependencies = [
   "arbitrary",
   "async-trait",
@@ -3455,7 +4091,7 @@ index 40089fe..76af207 100644
  [[package]]
  name = "cua-driver-uia"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.4"
++version = "0.76.5-nightly.20261220.5"
  dependencies = [
   "anyhow",
   "cua-driver-core",
@@ -3464,7 +4100,7 @@ index 40089fe..76af207 100644
  [[package]]
  name = "cursor-overlay"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.4"
++version = "0.76.5-nightly.20261220.5"
  dependencies = [
   "anyhow",
   "cua-cursor-motion",
@@ -3473,7 +4109,7 @@ index 40089fe..76af207 100644
  [[package]]
  name = "cursor-theme-cli"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.4"
++version = "0.76.5-nightly.20261220.5"
  dependencies = [
   "anyhow",
   "cursor-overlay",
@@ -3482,7 +4118,7 @@ index 40089fe..76af207 100644
  [[package]]
  name = "platform-linux"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.4"
++version = "0.76.5-nightly.20261220.5"
  dependencies = [
   "anyhow",
   "ashpd",
@@ -3491,7 +4127,7 @@ index 40089fe..76af207 100644
  [[package]]
  name = "platform-macos"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.4"
++version = "0.76.5-nightly.20261220.5"
  dependencies = [
   "anyhow",
   "async-trait",
@@ -3500,12 +4136,12 @@ index 40089fe..76af207 100644
  [[package]]
  name = "platform-windows"
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.4"
++version = "0.76.5-nightly.20261220.5"
  dependencies = [
   "anyhow",
   "async-trait",
 diff --git a/libs/cua-driver/rust/Cargo.toml b/libs/cua-driver/rust/Cargo.toml
-index 69bc97a..d89d5f0 100644
+index 69bc97a..079ca1f 100644
 --- a/libs/cua-driver/rust/Cargo.toml
 +++ b/libs/cua-driver/rust/Cargo.toml
 @@ -19,7 +19,7 @@ members = [
@@ -3513,13 +4149,13 @@ index 69bc97a..d89d5f0 100644
  
  [workspace.package]
 -version = "0.76.4"
-+version = "0.76.5-nightly.20261220.4"
++version = "0.76.5-nightly.20261220.5"
  edition = "2021"
  authors = ["trycua"]
  license = "MIT"
 diff --git a/libs/cua-driver/rust/Skills/cua-driver/DECISION.md b/libs/cua-driver/rust/Skills/cua-driver/DECISION.md
 new file mode 100644
-index 0000000..76a9a04
+index 0000000..dd7da67
 --- /dev/null
 +++ b/libs/cua-driver/rust/Skills/cua-driver/DECISION.md
 @@ -0,0 +1,533 @@
@@ -3892,7 +4528,7 @@ index 0000000..76a9a04
 +   `source_box` and capture-origin metadata to compute the click point. The
 +   model defaults to a box-capable one (`jev-1.16`) even if the configured
 +   default is box-less. When the window is known, the click is sent as a
-+   window-targeted desktop-frame click, so on KWin it uses the protocol-5
++   window-targeted desktop-frame click, so on KWin it uses the protocol-5+
 +   helper's background pointer path instead of the user's real pointer.
 +
 +`route` is validated: `auto` (default), `accessibility`, `browser`, or `visual`.
@@ -4057,7 +4693,7 @@ index 0000000..76a9a04
 +return {session, route: r.route, attempted: r.attempted};
 +```
 diff --git a/libs/cua-driver/rust/Skills/cua-driver/LINUX.md b/libs/cua-driver/rust/Skills/cua-driver/LINUX.md
-index 604901a..520ade3 100644
+index 604901a..5df2e25 100644
 --- a/libs/cua-driver/rust/Skills/cua-driver/LINUX.md
 +++ b/libs/cua-driver/rust/Skills/cua-driver/LINUX.md
 @@ -110,7 +110,10 @@ session first, and refuses with `screenshot_context_missing` otherwise, so
@@ -4078,13 +4714,13 @@ index 604901a..520ade3 100644
  | Hyprland with the Cua plugin | yes (agent seat), unchanged |
 -| XWayland clients under a compositor | not verified: XWayland masters are driven by the compositor, so `XIWarpPointer` on an added master may not move; treat as `hover_unavailable` unless the reply says `hover_delivered` |
 -| Other Wayland compositors (GNOME, KDE, niri, sway) | no per-window hover without moving the compositor's pointer: the reply has `hover_delivered:false`, `code:"hover_unavailable"`; only the drawn agent cursor moved |
-+| KWin Wayland with protocol-5 helper | yes for native Wayland and Xwayland (background `wl_pointer` hover on the target client): the result summary confirms background hover via KWin's protocol-5 per-window pointer stream (`path kwin_target`, `delivery_mode=background`); raw platform structured fields carry `hover_delivered:true` (the public `ActionResult` projection keeps `route`/`summary` and transport; inspect the summary and `delivery` fields). The synthetic pointer stays entered until the next KWin background action, a no-target move, or session cleanup; always verify with `get_window_state` |
++| KWin Wayland with protocol-6 helper | yes for native Wayland and Xwayland (background `wl_pointer` hover on the target client): the result summary confirms background hover via KWin's per-window pointer stream (`path kwin_target`, `delivery_mode=background`); raw platform structured fields carry `hover_delivered:true` (the public `ActionResult` projection keeps `route`/`summary` and transport; inspect the summary and `delivery` fields). The synthetic pointer stays entered until the next KWin background action, a no-target move, or session cleanup; always verify with `get_window_state` |
 +| XWayland clients under other compositors | not verified: XWayland masters are driven by the compositor, so `XIWarpPointer` on an added master may not move; treat as `hover_unavailable` unless the reply says `hover_delivered` |
 +| Other Wayland compositors (GNOME, niri, sway; or KWin before protocol-5 helper) | no per-window hover without moving the compositor's pointer: the reply has `hover_delivered:false`, `code:"hover_unavailable"`; only the drawn agent cursor moved |
  | Chromium/Electron, Qt, an app holding a pointer grab (open menu) | not verified yet; read the reply's `popups`/`region_changed_pct` and fall back to `browser_pointer` hover for web content |
  
  ## Native application menus
-@@ -276,10 +280,54 @@ nodes by default (`full_output:true` restores 5 000 nodes and both forms), and
+@@ -276,10 +280,71 @@ nodes by default (`full_output:true` restores 5 000 nodes and both forms), and
  element is not reported on Linux yet, so an unchanged read says only
  `no change since …`.
  
@@ -4101,8 +4737,8 @@ index 604901a..520ade3 100644
 +for a visual question or coordinate; `auto_click(route:"auto")` remembers a
 +degraded window for 60 s and skips the AT-SPI walk (`cached_degraded_tree`).
 +
-+**KWin background input (protocol-5 helper).** With `cua-driver kwin-capture on`
-+and the `cua_kwin_target_helper_p5` effect loaded, background `click`/
++**KWin background input (protocol-6 helper).** With `cua-driver kwin-capture on`
++and the `cua_kwin_target_helper_p6` effect loaded, background `click`/
 +`double_click`/`right_click`/`drag`/`scroll`/`type_text`/`press_key`/`hotkey`
 +to a KWin window deliver real `wl_pointer`/`wl_keyboard` events directly to
 +that window's client resources without activating it, moving the real pointer,
@@ -4137,13 +4773,30 @@ index 604901a..520ade3 100644
 +trust discovery is cached briefly (500 ms) and invalidated on errors or
 +`kwin-capture on/off`, so normal clicks do not spawn repeated `gdbus` probes.
 +The agent-cursor overlay is pinned to the target window and hides when covered,
-+minimized, or off desktop/activity. Rebuild the helper after KWin/Qt upgrades
-+(`kwin-target-helper/build-local.sh` or `install.sh`); p4/p3/legacy helpers are
-+unloaded during migration and p5 autostart is the only key retained.
++minimized, or off desktop/activity.
++
++Protocol 6 adds a **target-window highlight border** around the window the
++current session is controlling. It is a 3 px session-colored stroke drawn
++inside the window frame by KWin's native `OutlinedBorderItem`, parented to the
++target's scene item. It follows moves/resizes, window transforms and stacking
++with no polling; higher windows paint over it, and minimize, another virtual
++desktop/activity, show-desktop and screen lock hide it automatically. It never
++activates, raises, focuses or changes input, and separate sessions keep
++separate borders. Window-targeted pointer, keyboard, menu, activation and
++background actions mark the target; a desktop/no-target action, another
++window target, `end_session`, or runtime cleanup clears it. Border updates use
++a nonblocking persistent helper connection, so a driver crash also removes
++the border. The stroke is part of the composited scene and can appear in
++composited desktop captures and inside live `get_window_state` captures;
++`--no-overlay` disables it.
++
++Rebuild the helper after KWin/Qt upgrades (`kwin-target-helper/build-local.sh`
++or `install.sh`); p5/p4/p3/legacy helpers are unloaded during migration and
++p6 autostart is the only key retained.
  
  ## The validated modality matrix (X11 / XFCE)
  
-@@ -329,12 +377,19 @@ backend from compositor capabilities:
+@@ -329,12 +394,23 @@ backend from compositor capabilities:
  - KDE/KWin uses AT-SPI and portal facilities where available. Where the
    operator has enabled it, it also gets exact window geometry, stacking,
    capture of a covered window, and `bring_to_front`; otherwise window capture
@@ -4154,7 +4807,7 @@ index 604901a..520ade3 100644
 -  `input_interrupted`. Without the gate it refuses with
 -  `foreground_unavailable`.
 +  returns `surface_identity_unproven`. With the optional Cua KWin helper
-+  (protocol 5), background input to a named window posts `wl_pointer`/
++  (protocol 6), background input to a named window posts `wl_pointer`/
 +  `wl_keyboard` directly to its client (no activation, no real pointer/seat
 +  change; `path:"kwin_target"`), including background hover and relative
 +  pointer motion, while foreground input uses the helper's
@@ -4163,13 +4816,17 @@ index 604901a..520ade3 100644
 +  fails with `input_interrupted`. The visual agent cursor is pinned to its
 +  target and hides when that window is covered, minimized, or on another
 +  desktop/activity (`GetWindowExposure`), so it does not float over the
-+  human's foreground window. Without the helper, foreground KWin input
++  human's foreground window. Controlled windows also get a session-colored
++  highlight border inside their frame, drawn by the helper as a native scene
++  child (no focus/input change); it follows moves/resizes, is covered by
++  higher windows, hides with minimize/off-desktop/activity/lock, and clears
++  on desktop actions or session end. Without the helper, foreground KWin input
 +  refuses with `foreground_unavailable` and background input returns
 +  `background_unavailable`.
  - The optional `cua-compositor` is a separate nested session enabled
    explicitly for controlled automation. GNOME and KDE never switch into it.
  
-@@ -607,6 +662,35 @@ If a tool call surprises you on Linux:
+@@ -607,6 +683,35 @@ If a tool call surprises you on Linux:
     `{"kind": "pid", "pid": N}` when text input to that process is already
     running.
  
@@ -4205,12 +4862,12 @@ index 604901a..520ade3 100644
  ## Forbidden vectors
  
  Same idea as macOS / Windows: don't shell out to anything that
-@@ -627,7 +711,7 @@ ask the user.
+@@ -627,7 +732,7 @@ ask the user.
  | Sway/wlroots            | AT-SPI, native discovery, full-display and cropped-window screencopy, foreground input, semantic background actions, and video | Raw background pointer and keyboard input remains focus-bound                                                                                                                                                  |
  | Hyprland/Omarchy        | Experimental source candidate with separate discovery-foundation and bounded two-seat app evidence                             | Default plugin is discovery-only; raw background v3 qualification is limited to the exact native Calc/Inkscape packages and a private agent US keymap; user Caps-to-Ctrl/Super remaps do not alter agent semantics; complete native harness and release acceptance are separate gates |
  | GNOME/Mutter            | AT-SPI, WinRects geometry and activation, capture, and portal/libei foreground input                                           | Requires the helper and portal grant; portal video parity remains open                                                                                                                                         |
 -| KDE/KWin                | AT-SPI and generic discovery where exposed; where the operator enabled it, exact window geometry, capture and `bring_to_front` | Raw input at a window runs only in the foreground with the KWin helper's input gate loaded, else refuses with `foreground_unavailable`; otherwise window capture returns `surface_identity_unproven`; video needs a `portal-capture` build and a portal monitor grant                     |
-+| KDE/KWin                | AT-SPI and generic discovery where exposed; with `kwin-capture on`, exact geometry, covered/live capture and `bring_to_front`; with helper protocol 5, background per-window click/drag/scroll/keyboard, held hover, and relative pointer | Background streams are per client (all Xwayland windows share one client); foreground raw input still needs the helper input gate (protocol 2) or refuses; covered/hidden windows keep isolated capture; video needs a `portal-capture` build and a portal monitor grant |
++| KDE/KWin                | AT-SPI and generic discovery where exposed; with `kwin-capture on`, exact geometry, covered/live capture and `bring_to_front`; with helper protocol 6, background per-window click/drag/scroll/keyboard, held hover, relative pointer, and a native target-window highlight border | Background streams are per client (all Xwayland windows share one client); foreground raw input still needs the helper input gate (protocol 2) or refuses; covered/hidden windows keep isolated capture; video needs a `portal-capture` build and a portal monitor grant |
  | Nested `cua-compositor` | Versioned direct per-surface input, native GTK 31/31, capture/scope 5/5, and partial Electron coverage                         | The complete shared matrix remains experimental; do not infer standard-Wayland support                                                                                                                         |
  
  See [WORKFLOW.md](WORKFLOW.md) for exact targeting and verification and `RECORDING.md` for session
@@ -4229,7 +4886,7 @@ index ddde503..7fce813 100644
    accessibility, input delivery, permissions, and refusal boundaries.
  - `BROWSER.md`: exact browser-window binding, explicit profile preparation,
 diff --git a/libs/cua-driver/rust/Skills/cua-driver/RUNTIME.md b/libs/cua-driver/rust/Skills/cua-driver/RUNTIME.md
-index 54b7ab1..51e456e 100644
+index 54b7ab1..480d719 100644
 --- a/libs/cua-driver/rust/Skills/cua-driver/RUNTIME.md
 +++ b/libs/cua-driver/rust/Skills/cua-driver/RUNTIME.md
 @@ -31,6 +31,77 @@ For missing software, use the installation instructions in [README.md](README.md
@@ -4319,6 +4976,15 @@ index 54b7ab1..51e456e 100644
  
  Pixel `click` already animates the cursor. Do not precede it with `move_cursor` at the same point: that adds a second glide. Use `move_cursor` to indicate a location without clicking or seed the cursor before accessibility actions.
  
+@@ -103,6 +174,8 @@ The default theme is a session-colored arrow with a soft halo (`cursor.halo`, on
+ 
+ `set_agent_cursor_enabled` controls idle visibility. `set_agent_cursor_motion` takes `style` (`signature_arc` default, `spring_settle`, `magnetic`, `comet_swoop`, `adaptive`, `classic`), `timing` (`native`, `fitts`, `fixed`), `effects` (`trail`, `glow`, `magnet`, `ripple`, `squish` as `on`, `off`, or `default`; `default` restores the style default, and an omitted effect keeps its current setting), and the arc knobs `start_handle`, `end_handle`, `arc_size`, `arc_flow` (bezier styles) plus `spring` and `turn_radius` (`classic`) where advertised. Choose preinstalled artwork with `set_agent_cursor_theme`; `cursor_id` on input tools is not a theme selector. Never supply inline theme code or arbitrary source paths through agent tools. The trusted local `cursor-theme` workflow owns validation, compilation, preview, installation, and removal.
+ 
++On KDE/KWin Wayland with the protocol-6 helper, window-targeted actions also draw a 3 px session-colored highlight border inside the controlled window's frame. It is a native KWin scene child: it follows moves/resizes and stacking, is covered by higher windows, hides with minimize/another desktop or activity/screen lock, clears on a desktop/no-target action or session end, and never activates, raises, focuses or changes input. Separate sessions keep separate borders. Because it is part of the composited scene, it can appear in composited desktop captures and inside live window captures; `--no-overlay` disables it. The highlight is a visual aid, not evidence that an action succeeded or that the window is safe to control.
++
+ Overlay operations need a suitable UI event loop. macOS direct SDK/MCP runtimes without a certified host main-thread adapter can return `facility_unavailable`; do not report that as a successful move. See [EMBEDDING.md](EMBEDDING.md).
+ 
+ ## Cleanup and evidence
 diff --git a/libs/cua-driver/rust/Skills/cua-driver/SKILL.md b/libs/cua-driver/rust/Skills/cua-driver/SKILL.md
 index fa2f0ae..b2cc57d 100644
 --- a/libs/cua-driver/rust/Skills/cua-driver/SKILL.md
@@ -4409,12 +5075,12 @@ index 05d7a98..330426d 100644
  
  Never replay canceled, partial, or unknown actions automatically. An interrupted transport may have delivered input before losing its response. Report the interruption accurately and obtain fresh state before any further action.
 diff --git a/libs/cua-driver/rust/VERSION b/libs/cua-driver/rust/VERSION
-index fadc736..dca13ea 100644
+index fadc736..7e459f2 100644
 --- a/libs/cua-driver/rust/VERSION
 +++ b/libs/cua-driver/rust/VERSION
 @@ -1 +1 @@
 -0.76.4
-+0.76.5-nightly.20261220.4
++0.76.5-nightly.20261220.5
 diff --git a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs b/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
 index d211ed3..d44447e 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
@@ -27794,6 +28460,36 @@ index 6e2c170..4236a4c 100644
  #[cfg(target_os = "linux")]
  pub mod recording_hooks;
  
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/overlay.rs b/libs/cua-driver/rust/crates/platform-linux/src/overlay.rs
+index 287146a..a7412fb 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/overlay.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/overlay.rs
+@@ -438,6 +438,17 @@ fn try_send_command_for(key: CursorKey, cmd: OverlayCommand) -> bool {
+     if !draws_cursor(&key) {
+         return false;
+     }
++    // The KWin protocol-6 window border follows the same target lifecycle as
++    // the cursor pin: a window-targeted action marks the controlled window,
++    // desktop/no-target actions clear it, and session cleanup removes it.
++    // Other backends make these calls no-ops.
++    match &cmd {
++        OverlayCommand::PinAbove(window_id) => {
++            crate::wayland::window_border::show(&key, *window_id);
++        }
++        OverlayCommand::Unpin => crate::wayland::window_border::clear(&key),
++        _ => {}
++    }
+     let msg = OverlayMsg::Cmd(KeyedOverlayCommand { key, cmd });
+     crate::routes::routes().dispatch(&msg)
+ }
+@@ -978,6 +989,7 @@ pub fn remove_cursor(key: CursorKey) {
+     if key.is_empty() {
+         return;
+     }
++    crate::wayland::window_border::clear(&key);
+     let msg = OverlayMsg::Remove(key.clone());
+     let _ = try_send_x11_message(CMD_TX.get(), msg.clone());
+     #[cfg(target_os = "linux")]
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/raw_capture_provider.rs b/libs/cua-driver/rust/crates/platform-linux/src/raw_capture_provider.rs
 new file mode 100644
 index 0000000..b13a464
@@ -28085,6 +28781,44 @@ index 0000000..b13a464
 +pub fn install() {
 +    cua_driver_core::raw_capture::install(Arc::new(LinuxRawCapture));
 +}
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/bring_to_front.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/bring_to_front.rs
+index d1d758b..8ecb353 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/tools/bring_to_front.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/bring_to_front.rs
+@@ -81,6 +81,7 @@ impl Tool for BringToFrontTool {
+             .await;
+             return match result {
+                 Ok(Ok(())) => {
++                    crate::wayland::window_border::show_for_args(&args, window_id);
+                     ToolResult::text(format!("Brought Wayland window {window_id} to front."))
+                         .with_structured(serde_json::json!({
+                             "window_id": window_id,
+@@ -115,14 +116,17 @@ impl Tool for BringToFrontTool {
+             tokio::task::spawn_blocking(move || crate::input::x11_activate_window_persistent(xid))
+                 .await;
+         match r {
+-            Ok(Ok(prior)) => ToolResult::text(format!(
+-                "✅ Brought window {xid} to front (X11 _NET_ACTIVE_WINDOW)."
+-            ))
+-            .with_structured(serde_json::json!({
+-                "window_id": xid,
+-                "prior_active": prior,
+-                "platform": "linux",
+-            })),
++            Ok(Ok(prior)) => {
++                crate::wayland::window_border::show_for_args(&args, xid);
++                ToolResult::text(format!(
++                    "✅ Brought window {xid} to front (X11 _NET_ACTIVE_WINDOW)."
++                ))
++                .with_structured(serde_json::json!({
++                    "window_id": xid,
++                    "prior_active": prior,
++                    "platform": "linux",
++                }))
++            }
+             Ok(Err(e)) => ToolResult::error(format!("bring_to_front failed: {e}")),
+             Err(e) => ToolResult::error(format!("Task error: {e}")),
+         }
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs
 index 8b97836..54beddf 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs
@@ -28548,7 +29282,7 @@ index 8b97836..54beddf 100644
 +    }
 +}
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/double_click.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/double_click.rs
-index 3eeadfb..c3986c9 100644
+index 3eeadfb..bbdabff 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/double_click.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/double_click.rs
 @@ -71,6 +71,22 @@ impl Tool for DoubleClickTool {
@@ -28574,6 +29308,14 @@ index 3eeadfb..c3986c9 100644
          if let Some(refusal) = unavailable_chromium_background(pid, delivery) {
              return refusal;
          }
+@@ -121,6 +137,7 @@ impl Tool for DoubleClickTool {
+             .await;
+             return match result {
+                 Ok(Ok((xid, lx, ly))) => {
++                    crate::wayland::window_border::show(&cursor_id, xid);
+                     if let Ok(Ok(((sx, sy), rect))) = tokio::task::spawn_blocking(move || {
+                         element_screen_center_and_rect(pid, &token, Some(xid))
+                     })
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/drag.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/drag.rs
 index 10cf23b..097552c 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/drag.rs
@@ -29459,7 +30201,7 @@ index 2719889..c61d56b 100644
                      .map(|()| KeyRoute::Synthetic);
                  }
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/impl_.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/impl_.rs
-index 4a1169c..eb08712 100644
+index 4a1169c..e029dca 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/impl_.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/impl_.rs
 @@ -37,6 +37,8 @@ use super::{
@@ -29674,7 +30416,34 @@ index 4a1169c..eb08712 100644
          })
      }
  }
-@@ -4856,6 +4995,10 @@ pub(crate) async fn position_named_session_keyboard_cursor(
+@@ -4808,11 +4947,25 @@ pub(crate) async fn position_named_session_keyboard_cursor(
+     pixel_target: Option<(f64, f64)>,
+     preserve_legacy_element_visual: bool,
+ ) {
++    let target_cursor_id = resolve_cursor_key(args);
++    if xid != 0 {
++        crate::wayland::window_border::show(&target_cursor_id, xid);
++    } else {
++        crate::wayland::window_border::clear(&target_cursor_id);
++    }
+     let named_cursor_id = named_session_cursor_key(args);
+     let cursor_id = match named_cursor_id {
+         Some(ref cursor_id) => cursor_id.clone(),
+-        None if preserve_legacy_element_visual && element.is_some() => resolve_cursor_key(args),
++        None if preserve_legacy_element_visual && element.is_some() => target_cursor_id.clone(),
+         None => {
++            if xid == 0 {
++                // Desktop-scope keyboard actions supersede any previous window
++                // pin, even for an anonymous/default cursor.
++                crate::overlay::send_command_for(
++                    target_cursor_id,
++                    cursor_overlay::OverlayCommand::Unpin,
++                );
++            }
+             announce_keyboard_target(args, pid, xid, element, pixel_target).await;
+             return;
+         }
+@@ -4856,6 +5009,10 @@ pub(crate) async fn position_named_session_keyboard_cursor(
              cursor_id.clone(),
              cursor_overlay::OverlayCommand::PinAbove(xid),
          );
@@ -29685,7 +30454,7 @@ index 4a1169c..eb08712 100644
      }
      reveal_pointer_action_for(state, &cursor_id, sx, sy, false).await;
  }
-@@ -5217,11 +5360,44 @@ async fn check_permissions_accepts_the_status_prompt_argument() {
+@@ -5217,11 +5374,44 @@ async fn check_permissions_accepts_the_status_prompt_argument() {
  
  // ── registry ─────────────────────────────────────────────────────────────────
  
@@ -29730,7 +30499,7 @@ index 4a1169c..eb08712 100644
      let state = ToolState::new_with_capture_service(r.capture_service());
      {
          let state = state.clone();
-@@ -5293,6 +5469,7 @@ pub fn build_registry_with_provider(
+@@ -5293,6 +5483,7 @@ pub fn build_registry_with_provider(
          cua_driver_core::session::register_scoped_fallible_session_end_hook(
              "linux_input",
              move |session_id| {
@@ -29738,7 +30507,7 @@ index 4a1169c..eb08712 100644
                  if crate::wayland::is_wayland() {
                      release_mouse_hold_for_session(
                          &state_for_session_end,
-@@ -5319,6 +5496,7 @@ pub fn build_registry_with_provider(
+@@ -5319,6 +5510,7 @@ pub fn build_registry_with_provider(
                  crate::overlay::remove_cursor(session_id.to_owned());
                  crate::input::forget_master_pointer(session_id);
                  crate::wayland::hyprland_input::cleanup_session(session_id);
@@ -29746,7 +30515,7 @@ index 4a1169c..eb08712 100644
                  Ok(())
              },
          )
-@@ -5337,6 +5515,7 @@ pub fn build_registry_with_provider(
+@@ -5337,6 +5529,7 @@ pub fn build_registry_with_provider(
          r.retain_runtime_cleanup(move || {
              crate::capture_action_frame::retire_runtime(&capture_service);
              crate::wayland::hyprland_input::cleanup_runtime(&prefix);
@@ -29754,7 +30523,7 @@ index 4a1169c..eb08712 100644
              for cursor in cursor_registry
                  .all_states()
                  .into_iter()
-@@ -5437,6 +5616,12 @@ pub fn build_registry_with_provider(
+@@ -5437,6 +5630,12 @@ pub fn build_registry_with_provider(
          },
          &pid_window_candidates,
      ));
@@ -29767,7 +30536,7 @@ index 4a1169c..eb08712 100644
      r.register(pid_window_guarded(
          SetValueTool {
              state: state.clone(),
-@@ -5848,3 +6033,132 @@ mod cursor_hook_emission_tests {
+@@ -5848,3 +6047,132 @@ mod cursor_hook_emission_tests {
          assert!(seen[1].pressed);
      }
  }
@@ -29900,6 +30669,35 @@ index 4a1169c..eb08712 100644
 +        assert!(!body.contains("after the input"), "{body}");
 +    }
 +}
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/invoke_menu.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/invoke_menu.rs
+index ace12e8..78410f5 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/tools/invoke_menu.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/invoke_menu.rs
+@@ -10,7 +10,7 @@ use cua_driver_core::{
+ };
+ use serde_json::{json, Value};
+ 
+-use super::impl_::{atspi_outcome_unknown, attach_focus_guard};
++use super::impl_::{atspi_outcome_unknown, attach_focus_guard, resolve_cursor_key};
+ 
+ // ── invoke_menu (Linux) ──────────────────────────────────────────────────────
+ 
+@@ -173,6 +173,7 @@ impl Tool for InvokeMenuTool {
+         // under the focus guard). `delivery_mode:"foreground"` is the explicit
+         // escalation that activates the window first, as every other tool.
+         let delivery = crate::input::delivery::DeliveryMode::from_args(&args);
++        let border_cursor = resolve_cursor_key(&args);
+         let input: InvokeMenuInput = match parse_typed_input("invoke_menu", args) {
+             Ok(input) => input,
+             Err(result) => return result,
+@@ -189,6 +190,7 @@ impl Tool for InvokeMenuTool {
+         {
+             return menu_refusal("invoke_menu: window_id does not belong to pid".into());
+         }
++        crate::wayland::window_border::show(&border_cursor, window_id);
+ 
+         if !crate::wayland::is_wayland() && !delivery.is_foreground() {
+             let outcome = tokio::task::spawn_blocking(move || {
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/key_down.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/key_down.rs
 new file mode 100644
 index 0000000..42e3fe0
@@ -30315,7 +31113,7 @@ index 944a9b8..d336d61 100644
  #[cfg(target_os = "linux")]
  mod launch_app;
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs
-index 88e9991..ea42502 100644
+index 88e9991..4b48fe7 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs
 @@ -35,8 +35,24 @@ enum CursorControlScope {
@@ -30364,13 +31162,18 @@ index 88e9991..ea42502 100644
              },"additionalProperties":false}),
              read_only: false, destructive: false, idempotent: true, open_world: false,
          })
-@@ -61,13 +81,16 @@ impl Tool for MoveCursorTool {
+@@ -61,13 +81,21 @@ impl Tool for MoveCursorTool {
      async fn invoke(&self, args: Value) -> ToolResult {
          use cua_driver_core::tool_args::ArgsExt;
          if cursor_control_scope(&args) == CursorControlScope::Desktop {
 +            // Moving the real desktop pointer supersedes any window-target
-+            // background hover the driver was holding.
++            // background hover, target highlight or cursor pin the driver was
++            // holding.
 +            crate::wayland::kwin_input::release_hover();
++            crate::overlay::send_command_for(
++                resolve_cursor_key(&args),
++                cursor_overlay::OverlayCommand::Unpin,
++            );
              let input = match parse_typed_projection::<MoveCursorInput>("move_cursor", &args) {
                  Ok(input) => input,
                  Err(result) => return result,
@@ -30383,7 +31186,7 @@ index 88e9991..ea42502 100644
              let wayland = crate::wayland::is_wayland();
              // X11 with dwell_ms: move the user's real pointer, wait, and return
              // what the hover caused (the only way to see a GTK3 tooltip).
-@@ -76,6 +99,13 @@ impl Tool for MoveCursorTool {
+@@ -76,6 +104,13 @@ impl Tool for MoveCursorTool {
                      return self.desktop_hover_x11(&args, (xi, yi), dwell).await;
                  }
              }
@@ -30397,7 +31200,7 @@ index 88e9991..ea42502 100644
              let result = spawn_blocking_bounded("move_cursor", foreground_budget(0), move || {
                  // Only the Wayland routes read the input space.
                  let space = if wayland {
-@@ -88,6 +118,9 @@ impl Tool for MoveCursorTool {
+@@ -88,6 +123,9 @@ impl Tool for MoveCursorTool {
              .await;
              return match result {
                  Ok(Ok(transport)) => {
@@ -30407,7 +31210,7 @@ index 88e9991..ea42502 100644
                      ToolResult::text(format!("Moved the real desktop pointer to ({xi}, {yi})."))
                          .with_action_record(ActionExecutionRecord::cursor_move(transport, &args))
                  }
-@@ -107,6 +140,9 @@ impl Tool for MoveCursorTool {
+@@ -107,6 +145,9 @@ impl Tool for MoveCursorTool {
          let x = args.f64_or("x", 0.0);
          let y = args.f64_or("y", 0.0);
          let cursor_id = resolve_cursor_key(&args);
@@ -30417,7 +31220,7 @@ index 88e9991..ea42502 100644
          crate::overlay::send_command_for(cursor_id.clone(), cursor_overlay::OverlayCommand::Unpin);
          // End pointing upper-left (45°) — matches Swift's
          // `AgentCursor.animateAndWait(endAngleDegrees: 45)` convention so the
-@@ -126,15 +162,26 @@ impl Tool for MoveCursorTool {
+@@ -126,15 +167,26 @@ impl Tool for MoveCursorTool {
  
  impl MoveCursorTool {
      /// `target: {kind: "window", pid, window_id}`: x/y are window screenshot
@@ -30447,7 +31250,7 @@ index 88e9991..ea42502 100644
          let (shot_x, shot_y) = (x, y);
          match screenshot_scale(&self.state, args, pid, Some(xid)) {
              Ok(scale) => {
-@@ -144,7 +191,7 @@ impl MoveCursorTool {
+@@ -144,7 +196,7 @@ impl MoveCursorTool {
              Err(refusal) => return refusal,
          }
          let screen = if crate::wayland::is_wayland() {
@@ -30456,7 +31259,7 @@ index 88e9991..ea42502 100644
              match tokio::task::spawn_blocking(move || {
                  crate::wayland::window_local_to_output(xid, lx, ly)
              })
-@@ -173,12 +220,37 @@ impl MoveCursorTool {
+@@ -173,12 +225,37 @@ impl MoveCursorTool {
          );
          let delivery = crate::input::delivery::DeliveryMode::from_args(args);
          if !crate::wayland::is_wayland() {
@@ -30494,7 +31297,7 @@ index 88e9991..ea42502 100644
          if !isolated_hyprland_background(delivery) {
              return window_hover_result(&moved, args, HoverOutcome::Unavailable);
          }
-@@ -244,8 +316,8 @@ impl MoveCursorTool {
+@@ -244,8 +321,8 @@ impl MoveCursorTool {
      ) -> ToolResult {
          let hover = crate::input::VirtualPointerHover {
              target_window: xid,
@@ -30505,7 +31308,7 @@ index 88e9991..ea42502 100644
              dwell_ms: crate::input::clamp_hover_dwell(args.get("dwell_ms").and_then(Value::as_u64)),
          };
          let cursor_id = resolve_cursor_key(args);
-@@ -273,16 +345,24 @@ impl MoveCursorTool {
+@@ -273,16 +350,24 @@ impl MoveCursorTool {
      }
  }
  
@@ -30533,7 +31336,7 @@ index 88e9991..ea42502 100644
  }
  
  /// What to tell the agent after a window-target move. An app that saw no
-@@ -290,10 +370,14 @@ enum HoverOutcome {
+@@ -290,10 +375,14 @@ enum HoverOutcome {
  /// an overlay-only move and clicking without the hover the task needed.
  fn window_hover_result(moved: &str, args: &Value, outcome: HoverOutcome) -> ToolResult {
      let delivered = match &outcome {
@@ -30550,7 +31353,7 @@ index 88e9991..ea42502 100644
      let (text, transport) = match outcome {
          HoverOutcome::Delivered => (
              format!(
-@@ -303,6 +387,17 @@ fn window_hover_result(moved: &str, args: &Value, outcome: HoverOutcome) -> Tool
+@@ -303,6 +392,17 @@ fn window_hover_result(moved: &str, args: &Value, outcome: HoverOutcome) -> Tool
              ),
              ActionTransport::LinuxHyprlandIsolatedInput,
          ),
@@ -30568,7 +31371,7 @@ index 88e9991..ea42502 100644
          HoverOutcome::Unknown(error) => (
              format!(
                  "{moved}. The background hover may or may not have reached the app ({error}); \
-@@ -310,20 +405,39 @@ fn window_hover_result(moved: &str, args: &Value, outcome: HoverOutcome) -> Tool
+@@ -310,20 +410,39 @@ fn window_hover_result(moved: &str, args: &Value, outcome: HoverOutcome) -> Tool
              ),
              ActionTransport::LinuxHyprlandIsolatedInput,
          ),
@@ -30613,7 +31416,7 @@ index 88e9991..ea42502 100644
      };
      ToolResult::text(text)
          .with_structured(structured)
-@@ -453,10 +567,13 @@ fn x11_hover_result(
+@@ -453,10 +572,13 @@ fn x11_hover_result(
  }
  
  /// What a window-target move that delivered no hover means for the agent.
@@ -30631,7 +31434,7 @@ index 88e9991..ea42502 100644
  
  #[cfg(test)]
  mod x11_hover_result_tests {
-@@ -535,7 +652,7 @@ mod x11_hover_result_tests {
+@@ -535,7 +657,7 @@ mod x11_hover_result_tests {
  
  #[cfg(test)]
  mod window_hover_result_tests {
@@ -30640,7 +31443,7 @@ index 88e9991..ea42502 100644
      use cua_driver_core::action_record::{ActionExecutionRecord, ActionTransport};
      use serde_json::json;
  
-@@ -558,6 +675,53 @@ mod window_hover_result_tests {
+@@ -558,6 +680,53 @@ mod window_hover_result_tests {
          assert!(text.contains("through Cua's own input seat"), "{text}");
      }
  
@@ -30694,7 +31497,7 @@ index 88e9991..ea42502 100644
      #[test]
      fn an_overlay_only_move_says_the_app_saw_no_hover() {
          let text = text(
-@@ -565,6 +729,7 @@ mod window_hover_result_tests {
+@@ -565,6 +734,7 @@ mod window_hover_result_tests {
              ActionTransport::AgentCursorOverlay,
          );
          assert!(text.contains("saw no hover"), "{text}");
@@ -30702,7 +31505,7 @@ index 88e9991..ea42502 100644
      }
  
      #[test]
-@@ -576,6 +741,16 @@ mod window_hover_result_tests {
+@@ -576,6 +746,16 @@ mod window_hover_result_tests {
          assert!(text.contains("may or may not have reached"), "{text}");
          assert!(!text.contains("saw no hover"), "{text}");
      }
@@ -31334,7 +32137,7 @@ index a512c50..4c006ae 100644
              if resolved_element_index.is_none()
                  && mods.is_empty()
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/right_click.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/right_click.rs
-index df66ead..d8b7477 100644
+index df66ead..17271d3 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/right_click.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/right_click.rs
 @@ -70,6 +70,22 @@ impl Tool for RightClickTool {
@@ -31360,8 +32163,16 @@ index df66ead..d8b7477 100644
          if let Some(refusal) = unavailable_chromium_background(pid, delivery) {
              return refusal;
          }
+@@ -120,6 +136,7 @@ impl Tool for RightClickTool {
+             .await;
+             return match result {
+                 Ok(Ok((xid, lx, ly))) => {
++                    crate::wayland::window_border::show(&cursor_id, xid);
+                     if let Ok(Ok(((sx, sy), rect))) = tokio::task::spawn_blocking(move || {
+                         element_screen_center_and_rect(pid, &token, Some(xid))
+                     })
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/scroll.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/scroll.rs
-index 963701b..b0f7ecf 100644
+index 963701b..ecee6ec 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/scroll.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/scroll.rs
 @@ -19,7 +19,8 @@ use super::impl_::{
@@ -31374,18 +32185,21 @@ index 963701b..b0f7ecf 100644
      resolve_element_local_coords, reveal_pointer_action_for, screenshot_scale,
      spawn_blocking_bounded, spawn_isolated_hyprland, stale_observed_element,
      synthetic_pointer_is_dropped, unavailable_chromium_background,
-@@ -301,6 +302,10 @@ impl Tool for ScrollTool {
+@@ -300,6 +301,13 @@ impl Tool for ScrollTool {
+                 Ok(space) => space,
                  Err(error) => return ToolResult::error(error.to_string()),
              };
++            // A desktop-scope scroll no longer controls a window; clear any
++            // previous pin for every cursor key, and reposition/reveal named
++            // session cursors.
++            crate::overlay::send_command_for(
++                cursor_id.clone(),
++                cursor_overlay::OverlayCommand::Unpin,
++            );
              if named_session_cursor_key(&args).is_some() {
-+                crate::overlay::send_command_for(
-+                    cursor_id.clone(),
-+                    cursor_overlay::OverlayCommand::Unpin,
-+                );
                  let (overlay_x, overlay_y) = space.to_layout(x, y);
                  reveal_pointer_action_for(
-                     &self.state,
-@@ -423,6 +428,9 @@ impl Tool for ScrollTool {
+@@ -423,6 +431,9 @@ impl Tool for ScrollTool {
  
          let delivery = crate::input::delivery::DeliveryMode::from_args(&args);
          let isolated_background = isolated_hyprland_background(delivery);
@@ -31395,7 +32209,7 @@ index 963701b..b0f7ecf 100644
          let pixel_target = match (
              args.get("x").and_then(|value| value.as_f64()),
              args.get("y").and_then(|value| value.as_f64()),
-@@ -442,7 +450,7 @@ impl Tool for ScrollTool {
+@@ -442,7 +453,7 @@ impl Tool for ScrollTool {
                  // Apply the same buffer-to-window ratio as click/drag before
                  // positioning either the agent cursor or the input device.
                  // An unsupported native background delivery refuses first.
@@ -31404,7 +32218,15 @@ index 963701b..b0f7ecf 100644
                      .then(|| unavailable_wayland_focused_input_background(delivery, true))
                      .flatten();
                  let ratio = match coordinate_scroll_scale(native_refusal, || {
-@@ -487,7 +495,7 @@ impl Tool for ScrollTool {
+@@ -468,6 +479,7 @@ impl Tool for ScrollTool {
+                 "Pass either element_token (ax) or x,y (px) to scroll, not both.",
+             );
+         }
++        crate::wayland::window_border::show(&cursor_id, xid);
+ 
+         if named_session_cursor_key(&args).is_some() {
+             let element = token.clone();
+@@ -487,7 +499,7 @@ impl Tool for ScrollTool {
              }
          }
  
@@ -31413,7 +32235,7 @@ index 963701b..b0f7ecf 100644
              if let Some(refusal) = unavailable_chromium_background(pid, delivery) {
                  return refusal;
              }
-@@ -499,7 +507,7 @@ impl Tool for ScrollTool {
+@@ -499,7 +511,7 @@ impl Tool for ScrollTool {
              // event at the resolved element instead of reporting a silent
              // success. Other AX targets keep their semantic route before any
              // coordinate-based compositor fallback.
@@ -31422,7 +32244,7 @@ index 963701b..b0f7ecf 100644
                  let direction_for_ax = direction.clone();
                  let ax_result = tokio::task::spawn_blocking(move || {
                      crate::atspi::scroll_token(pid, &element, &direction_for_ax, amount, by)
-@@ -623,9 +631,6 @@ impl Tool for ScrollTool {
+@@ -623,9 +635,6 @@ impl Tool for ScrollTool {
          }
  
          if crate::wayland::is_wayland() {
@@ -31432,7 +32254,7 @@ index 963701b..b0f7ecf 100644
              let direction_for_wayland = direction.clone();
              let local_point = match (pixel_target, token.clone()) {
                  (Some(point), _) => Some(point),
-@@ -661,6 +666,36 @@ impl Tool for ScrollTool {
+@@ -661,6 +670,36 @@ impl Tool for ScrollTool {
                  Err(error) => return input_error_result(error),
              };
              let ticks = wheel_ticks(amount, by, crate::wayland::niri::is_session());
@@ -31469,8 +32291,37 @@ index 963701b..b0f7ecf 100644
              let result =
                  spawn_blocking_bounded("scroll", foreground_budget(ticks as usize), move || {
                      crate::interaction::with_target_foreground(
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/set_window_frame.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/set_window_frame.rs
+index a99c34f..d048049 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/tools/set_window_frame.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/set_window_frame.rs
+@@ -8,6 +8,8 @@ use cua_driver_core::{
+ };
+ use serde_json::Value;
+ 
++use super::impl_::resolve_cursor_key;
++
+ // ── set_window_frame (Linux) ─────────────────────────────────────────────────
+ 
+ pub struct SetWindowFrameTool;
+@@ -39,6 +41,7 @@ impl Tool for SetWindowFrameTool {
+             ActualDelivery, EvidenceKind, RequestedDelivery,
+         };
+ 
++        let border_cursor = resolve_cursor_key(&args);
+         let input: SetWindowFrameInput =
+             match cua_driver_core::tool_args::parse_typed_input("set_window_frame", args) {
+                 Ok(input) => input,
+@@ -92,6 +95,7 @@ impl Tool for SetWindowFrameTool {
+         };
+         let window_id = input.window_id;
+         let pid = input.pid;
++        crate::wayland::window_border::show(&border_cursor, window_id);
+         let outcome = tokio::task::spawn_blocking(move || {
+             let before = crate::x11::list_windows(Some(pid))
+                 .into_iter()
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs
-index 94e5ca5..b4ffa48 100644
+index 94e5ca5..c59f5e0 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs
 @@ -19,12 +19,13 @@ use super::impl_::{
@@ -31557,7 +32408,7 @@ index 94e5ca5..b4ffa48 100644
          let resolved = match self.state.snapshots.resolve(pid as i32, &args) {
              Ok(r) => r,
              Err(e) => return e,
-@@ -511,17 +532,43 @@ impl Tool for TypeTextTool {
+@@ -511,17 +532,44 @@ impl Tool for TypeTextTool {
                  Err(error) => isolated_hyprland_task_error(error, false),
              };
          }
@@ -31580,6 +32431,7 @@ index 94e5ca5..b4ffa48 100644
          if resolved_elem_idx.is_none() {
 +            if kwin_background {
 +                let background_cursor = resolve_cursor_key(&args);
++                crate::wayland::window_border::show(&background_cursor, xid);
 +                let text_bg = text.clone();
 +                let budget = text_typing_budget(&text_bg)
 +                    + key_hold_extra(text_bg.chars().count(), hold_window_ms);
@@ -31606,7 +32458,7 @@ index 94e5ca5..b4ffa48 100644
          if px.is_some() != py.is_some() {
              return invalid_pointer_arguments(
                  "type_text",
-@@ -742,7 +789,9 @@ impl Tool for TypeTextTool {
+@@ -742,7 +790,9 @@ impl Tool for TypeTextTool {
                  let text_w = text.clone();
                  let result = spawn_blocking_bounded(
                      "type_text",
@@ -31617,7 +32469,7 @@ index 94e5ca5..b4ffa48 100644
                      move || {
                          crate::interaction::with_target_foreground(
                              pid,
-@@ -754,9 +803,15 @@ impl Tool for TypeTextTool {
+@@ -754,9 +804,15 @@ impl Tool for TypeTextTool {
                                      "AT-SPI Component.GrabFocus returned false for element {idx}"
                                  );
                                  }
@@ -31636,7 +32488,7 @@ index 94e5ca5..b4ffa48 100644
                              },
                          )
                      },
-@@ -831,7 +886,9 @@ impl Tool for TypeTextTool {
+@@ -831,7 +887,9 @@ impl Tool for TypeTextTool {
              let element = token.clone();
              let result = spawn_blocking_bounded(
                  "type_text",
@@ -31647,7 +32499,7 @@ index 94e5ca5..b4ffa48 100644
                  move || {
                      crate::interaction::with_target_foreground(
                          pid,
-@@ -846,9 +903,15 @@ impl Tool for TypeTextTool {
+@@ -846,9 +904,15 @@ impl Tool for TypeTextTool {
                                      );
                                  }
                              }
@@ -32153,11 +33005,15 @@ index 4f0cbd4..8ced46b 100644
      fn the_owner_comes_from_the_protocol_when_getwindowinfo_has_no_pid() {
          // KWin 6.6 answers getWindowInfo without a pid field.
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_helper.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_helper.rs
-index 5e6a23b..0f4be7c 100644
+index 5e6a23b..f1f8410 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_helper.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_helper.rs
-@@ -19,7 +19,8 @@
- use std::collections::HashSet;
+@@ -16,10 +16,11 @@
+ //! reports whether that gate is present. Protocol 1 helpers still serve window
+ //! discovery.
+ 
+-use std::collections::HashSet;
++use std::collections::{BTreeMap, HashSet};
  use std::os::unix::fs::MetadataExt;
  use std::process::Command;
 -use std::time::Duration;
@@ -32166,12 +33022,14 @@ index 5e6a23b..0f4be7c 100644
  
  use crate::x11::WindowInfo;
  
-@@ -31,14 +32,28 @@ const DBUS_DEST: &str = "org.freedesktop.DBus";
+@@ -31,14 +32,30 @@ const DBUS_DEST: &str = "org.freedesktop.DBus";
  const DBUS_PATH: &str = "/org/freedesktop/DBus";
  const DBUS_IFACE: &str = "org.freedesktop.DBus";
  /// The newest helper protocol this driver speaks.
 -pub const PROTOCOL_VERSION: u32 = 2;
-+pub const PROTOCOL_VERSION: u32 = 5;
++pub const PROTOCOL_VERSION: u32 = 6;
++/// The first protocol with target-window border decorations.
++pub const BORDER_PROTOCOL_VERSION: u32 = 6;
 +/// The first protocol with background pointer hover and relative pointer ops.
 +pub const MOTION_PROTOCOL_VERSION: u32 = 5;
  /// The first protocol with the input gate.
@@ -32197,7 +33055,7 @@ index 5e6a23b..0f4be7c 100644
      pub pid: u32,
      pub title: String,
      pub app_name: String,
-@@ -46,6 +61,10 @@ pub struct KwinWindow {
+@@ -46,6 +63,10 @@ pub struct KwinWindow {
      pub y: i32,
      pub width: u32,
      pub height: u32,
@@ -32208,7 +33066,7 @@ index 5e6a23b..0f4be7c 100644
      pub active: bool,
      pub minimized: bool,
      pub stacking: usize,
-@@ -62,6 +81,18 @@ pub(crate) fn gate_owner() -> Option<String> {
+@@ -62,6 +83,24 @@ pub(crate) fn gate_owner() -> Option<String> {
      helper_owner_from(GATE_PROTOCOL_VERSION)
  }
  
@@ -32224,10 +33082,16 @@ index 5e6a23b..0f4be7c 100644
 +    helper_owner_from(MOTION_PROTOCOL_VERSION)
 +}
 +
++/// The trusted helper's bus name when it supports protocol-6 target-window
++/// border decoration (`SetWindowBorder` / `ClearWindowBorder`).
++pub(crate) fn border_owner() -> Option<String> {
++    helper_owner_from(BORDER_PROTOCOL_VERSION)
++}
++
  /// The index of the keyboard layout KWin has active, or `None` when this isn't
  /// KWin or it doesn't answer. KWin before 6.8 doesn't tell libei clients.
  pub fn active_layout() -> Option<u32> {
-@@ -112,13 +143,80 @@ fn helper_owner() -> Option<String> {
+@@ -112,13 +151,80 @@ fn helper_owner() -> Option<String> {
  /// from `oldest` up to [`PROTOCOL_VERSION`].
  fn helper_owner_from(oldest: u32) -> Option<String> {
      let (owner, version) = loaded()?;
@@ -32311,12 +33175,13 @@ index 5e6a23b..0f4be7c 100644
      let owner_raw = dbus_call("GetNameOwner", &[DEST.to_owned()]);
      let owner = parse_quoted_string(&owner_raw?)?;
      if !owner.starts_with(':') {
-@@ -149,54 +247,126 @@ fn loaded() -> Option<(String, u32)> {
+@@ -149,54 +255,134 @@ fn loaded() -> Option<(String, u32)> {
  }
  
  /// KWin's name for the helper, as an effect and in `kwinrc`.
 -const EFFECT: &str = "cua_kwin_target_helper";
-+const EFFECT: &str = "cua_kwin_target_helper_p5";
++const EFFECT: &str = "cua_kwin_target_helper_p6";
++const LEGACY_EFFECT_P5: &str = "cua_kwin_target_helper_p5";
 +const LEGACY_EFFECT_P4: &str = "cua_kwin_target_helper_p4";
 +const LEGACY_EFFECT_P3: &str = "cua_kwin_target_helper_p3";
 +const LEGACY_EFFECT: &str = "cua_kwin_target_helper";
@@ -32324,7 +33189,12 @@ index 5e6a23b..0f4be7c 100644
 +/// during an upgrade. KWin's QPluginLoader keeps loaded plugin libraries
 +/// mapped, so a newly built helper must use a fresh id rather than overwrite
 +/// the old file.
-+const LEGACY_EFFECTS: &[&str] = &[LEGACY_EFFECT_P4, LEGACY_EFFECT_P3, LEGACY_EFFECT];
++const LEGACY_EFFECTS: &[&str] = &[
++    LEGACY_EFFECT_P5,
++    LEGACY_EFFECT_P4,
++    LEGACY_EFFECT_P3,
++    LEGACY_EFFECT,
++];
  const EFFECTS_PATH: &str = "/Effects";
  const EFFECTS_IFACE: &str = "org.kde.kwin.Effects";
  /// How long KWin gets to bring a loaded helper onto the bus.
@@ -32332,12 +33202,13 @@ index 5e6a23b..0f4be7c 100644
  
 +/// The effect/plugin id of a helper speaking `version`. Used to unload an older
 +/// helper through its own id during migration (a p4 helper is not unloaded by
-+/// asking KWin to unload p3 or p5).
++/// asking KWin to unload p3, p5, or p6).
 +fn effect_for_version(version: u32) -> &'static str {
 +    match version {
 +        0..=2 => LEGACY_EFFECT,
 +        3 => LEGACY_EFFECT_P3,
 +        4 => LEGACY_EFFECT_P4,
++        5 => LEGACY_EFFECT_P5,
 +        _ => EFFECT,
 +    }
 +}
@@ -32350,8 +33221,9 @@ index 5e6a23b..0f4be7c 100644
      if installed() != Some(true) {
          return;
      }
-+    // A protocol-3/4 helper may still own the service from before this upgrade.
-+    // Unload it through its own effect id so p5 can register the bus name.
++    // An older protocol helper may still own the service from before this
++    // upgrade. Unload it through its own effect id so p6 can register the bus
++    // name.
 +    if let Some((owner, version)) = loaded() {
 +        if version < PROTOCOL_VERSION {
 +            let effect = effect_for_version(version);
@@ -32361,8 +33233,8 @@ index 5e6a23b..0f4be7c 100644
 +            invalidate_trust_cache();
 +        }
 +    }
-+    // Set p5 autostart after the legacy unload, whose clear_autostart step
-+    // removes the old keys (and would also remove p5's if set earlier).
++    // Set p6 autostart after the legacy unload, whose clear_autostart step
++    // removes the old keys (and would also remove p6's if set earlier).
      write_autostart(true);
 +    clear_legacy_autostart();
      if loaded().is_none() {
@@ -32396,8 +33268,8 @@ index 5e6a23b..0f4be7c 100644
 +    let result = (|| -> anyhow::Result<()> {
 +        match loaded() {
 +            Some((owner, version)) if version >= GATE_PROTOCOL_VERSION => {
-+                // Unload through the helper's own effect id; a p4 helper is not
-+                // named p3 or p5 during an upgrade.
++                // Unload through the helper's own effect id; an older helper is
++                // not named for the current effect id during an upgrade.
 +                unload_closed_named(owner, effect_for_version(version))
 +            }
 +            loaded => {
@@ -32452,7 +33324,7 @@ index 5e6a23b..0f4be7c 100644
      std::thread::spawn(move || {
          tokio::runtime::Builder::new_current_thread()
              .enable_all()
-@@ -213,7 +383,7 @@ fn unload_closed(owner: String) -> anyhow::Result<()> {
+@@ -213,7 +399,7 @@ fn unload_closed(owner: String) -> anyhow::Result<()> {
                      let effects =
                          zbus::Proxy::new(&connection, owner.as_str(), EFFECTS_PATH, EFFECTS_IFACE)
                              .await?;
@@ -32461,7 +33333,7 @@ index 5e6a23b..0f4be7c 100644
                      anyhow::Ok(())
                  };
                  tokio::time::timeout(CALL_TIMEOUT * 2, unload)
-@@ -275,20 +445,28 @@ fn installed() -> Option<bool> {
+@@ -275,20 +461,28 @@ fn installed() -> Option<bool> {
  }
  
  fn effects_call(method: &str) {
@@ -32492,7 +33364,7 @@ index 5e6a23b..0f4be7c 100644
      if on {
          command.args(["--type", "bool", "true"]);
      } else {
-@@ -303,6 +481,10 @@ fn write_autostart(on: bool) {
+@@ -303,6 +497,10 @@ fn write_autostart(on: bool) {
  
  /// Whether `kwinrc` tells KWin to load the helper when it starts.
  fn autostarts() -> bool {
@@ -32503,7 +33375,7 @@ index 5e6a23b..0f4be7c 100644
      let config = std::env::var_os("XDG_CONFIG_HOME")
          .filter(|dir| !dir.is_empty())
          .map(std::path::PathBuf::from)
-@@ -311,11 +493,15 @@ fn autostarts() -> bool {
+@@ -311,11 +509,15 @@ fn autostarts() -> bool {
          });
      config
          .and_then(|dir| std::fs::read_to_string(dir.join("kwinrc")).ok())
@@ -32521,7 +33393,7 @@ index 5e6a23b..0f4be7c 100644
      let mut in_plugins = false;
      kwinrc.lines().map(str::trim).any(|line| {
          if line.starts_with('[') {
-@@ -335,7 +521,7 @@ fn snapshot_for_owner(owner: &str) -> Option<Vec<KwinWindow>> {
+@@ -335,7 +537,7 @@ fn snapshot_for_owner(owner: &str) -> Option<Vec<KwinWindow>> {
      // particular, do not use zbus's blocking wrapper directly from a Tokio
      // task: that would create an async-sandwich nested-runtime hazard.
      let owner = owner.to_owned();
@@ -32530,7 +33402,7 @@ index 5e6a23b..0f4be7c 100644
          let runtime = tokio::runtime::Builder::new_current_thread()
              .enable_all()
              .build()
-@@ -374,7 +560,19 @@ fn snapshot_for_owner(owner: &str) -> Option<Vec<KwinWindow>> {
+@@ -374,7 +576,19 @@ fn snapshot_for_owner(owner: &str) -> Option<Vec<KwinWindow>> {
      })
      .join()
      .ok()
@@ -32551,7 +33423,7 @@ index 5e6a23b..0f4be7c 100644
  }
  
  /// Where input would go right now, relative to one window.
-@@ -400,6 +598,217 @@ pub(crate) fn active_uuid(owner: &str) -> anyhow::Result<Option<String>> {
+@@ -400,6 +614,634 @@ pub(crate) fn active_uuid(owner: &str) -> anyhow::Result<Option<String>> {
      Ok(parse_active_uuid(&raw))
  }
  
@@ -32766,10 +33638,427 @@ index 5e6a23b..0f4be7c 100644
 +    parse_window_exposure_rect(&raw)
 +}
 +
++/// Default line thickness for target-window border decorations.
++const DEFAULT_BORDER_THICKNESS: f64 = 3.0;
++/// Persistent border-worker connection/call bounds. Border decoration is
++/// optional, so a missing or slow helper must never stall a tool call.
++const BORDER_CONNECT_TIMEOUT: Duration = Duration::from_millis(800);
++const BORDER_CALL_TIMEOUT: Duration = Duration::from_millis(1_500);
++const BORDER_RECONNECT_RETRY: Duration = Duration::from_millis(100);
++const BORDER_UNAVAILABLE_RETRY: Duration = Duration::from_millis(500);
++const BORDER_REFUSAL_RETRY: Duration = Duration::from_millis(500);
++const BORDER_VERIFY_INTERVAL: Duration = Duration::from_secs(1);
++
++/// Desired decoration for one cursor key. `color` is a helper-understood hex
++/// string; `thickness` is sent as a JSON number in `optionsJson`.
++#[derive(Clone, Debug, PartialEq)]
++struct BorderSpec {
++    uuid: String,
++    color: String,
++    thickness: f64,
++}
++
++#[derive(Clone, Debug, PartialEq)]
++enum BorderCommand {
++    Set { cursor: String, spec: BorderSpec },
++    Clear { cursor: String },
++    ClearAll,
++}
++
++#[derive(Clone, Debug, PartialEq, Eq)]
++enum BorderReply {
++    Ok,
++    Refused(String),
++    Invalid,
++}
++
++/// Ask the optional KWin helper to decorate the target window with a border.
++///
++/// This only enqueues desired state for the process-persistent border worker;
++/// it never performs D-Bus or helper discovery on the caller's thread.
++#[allow(dead_code)]
++pub(crate) fn set_window_border(cursor: &str, uuid: &str, color: &str) {
++    let _ = border_sender().send(BorderCommand::Set {
++        cursor: normalize_border_cursor(cursor),
++        spec: BorderSpec {
++            uuid: uuid.to_owned(),
++            color: color.to_owned(),
++            thickness: DEFAULT_BORDER_THICKNESS,
++        },
++    });
++}
++
++/// Remove the desired border for `cursor` without blocking on D-Bus.
++#[allow(dead_code)]
++pub(crate) fn clear_window_border(cursor: &str) {
++    let _ = border_sender().send(BorderCommand::Clear {
++        cursor: normalize_border_cursor(cursor),
++    });
++}
++
++/// Remove all desired borders without blocking on D-Bus.
++#[allow(dead_code)]
++pub(crate) fn clear_all_window_borders() {
++    let _ = border_sender().send(BorderCommand::ClearAll);
++}
++
++fn normalize_border_cursor(cursor: &str) -> String {
++    if cursor.is_empty() {
++        "default".to_owned()
++    } else {
++        cursor.to_owned()
++    }
++}
++
++fn border_sender() -> &'static tokio::sync::mpsc::UnboundedSender<BorderCommand> {
++    static SENDER: std::sync::OnceLock<tokio::sync::mpsc::UnboundedSender<BorderCommand>> =
++        std::sync::OnceLock::new();
++    SENDER.get_or_init(|| {
++        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
++        if let Err(error) = std::thread::Builder::new()
++            .name("cua-kwin-border".into())
++            .spawn(move || border_worker(rx))
++        {
++            tracing::debug!("KWin border worker did not start: {error}");
++        }
++        tx
++    })
++}
++
++fn apply_border_command(desired: &mut BTreeMap<String, BorderSpec>, command: BorderCommand) {
++    match command {
++        BorderCommand::Set { cursor, spec } => {
++            desired.insert(cursor, spec);
++        }
++        BorderCommand::Clear { cursor } => {
++            desired.remove(&cursor);
++        }
++        BorderCommand::ClearAll => desired.clear(),
++    }
++}
++
++fn pending_border_applies(
++    desired: &BTreeMap<String, BorderSpec>,
++    applied: &BTreeMap<String, BorderSpec>,
++) -> Vec<(String, BorderSpec)> {
++    desired
++        .iter()
++        .filter(|(cursor, spec)| applied.get(*cursor) != Some(*spec))
++        .map(|(cursor, spec)| (cursor.clone(), spec.clone()))
++        .collect()
++}
++
++fn pending_border_clears(
++    desired: &BTreeMap<String, BorderSpec>,
++    applied: &BTreeMap<String, BorderSpec>,
++) -> Vec<String> {
++    applied
++        .keys()
++        .filter(|cursor| !desired.contains_key(*cursor))
++        .cloned()
++        .collect()
++}
++
++fn border_options_json(spec: &BorderSpec) -> String {
++    serde_json::json!({
++        "color": spec.color.as_str(),
++        "thickness": spec.thickness,
++    })
++    .to_string()
++}
++
++fn parse_border_reply(raw: &str) -> BorderReply {
++    let Ok(value) = serde_json::from_str::<serde_json::Value>(raw) else {
++        return BorderReply::Invalid;
++    };
++    let Some(object) = value.as_object() else {
++        return BorderReply::Invalid;
++    };
++    if let Some(error) = object.get("error").and_then(serde_json::Value::as_str) {
++        return BorderReply::Refused(error.to_owned());
++    }
++    if object.get("ok").and_then(serde_json::Value::as_bool) == Some(true) {
++        return BorderReply::Ok;
++    }
++    BorderReply::Invalid
++}
++
++/// Whether a `SetWindowBorder` refusal means the target window disappeared.
++/// Such borders are dropped from desired state instead of retried forever.
++fn border_window_gone(error: &str) -> bool {
++    error.to_ascii_lowercase().contains("no live window")
++}
++
++async fn raw_border_call<B>(
++    connection: &zbus::Connection,
++    owner: &str,
++    method: &'static str,
++    body: &B,
++) -> Result<String, ()>
++where
++    B: serde::Serialize + zbus::zvariant::DynamicType,
++{
++    let call = async {
++        let proxy = zbus::Proxy::new(connection, owner, PATH, IFACE).await?;
++        let raw: String = proxy.call(method, body).await?;
++        anyhow::Ok(raw)
++    };
++    match tokio::time::timeout(BORDER_CALL_TIMEOUT, call).await {
++        Ok(Ok(raw)) => Ok(raw),
++        _ => Err(()),
++    }
++}
++
++async fn border_set_call(
++    connection: &zbus::Connection,
++    owner: &str,
++    cursor: &str,
++    spec: &BorderSpec,
++) -> Result<BorderReply, ()> {
++    let options = border_options_json(spec);
++    let body = (cursor.to_owned(), spec.uuid.clone(), options);
++    let raw = raw_border_call(connection, owner, "SetWindowBorder", &body).await?;
++    Ok(parse_border_reply(&raw))
++}
++
++async fn border_clear_call(
++    connection: &zbus::Connection,
++    owner: &str,
++    cursor: &str,
++) -> Result<BorderReply, ()> {
++    let body = (cursor.to_owned(),);
++    let raw = raw_border_call(connection, owner, "ClearWindowBorder", &body).await?;
++    Ok(parse_border_reply(&raw))
++}
++
++async fn border_list_call(
++    connection: &zbus::Connection,
++    owner: &str,
++) -> Result<Vec<serde_json::Value>, ()> {
++    let raw = raw_border_call(connection, owner, "GetWindowBorders", &()).await?;
++    serde_json::from_str(&raw).map_err(|_| ())
++}
++
++fn drop_border_connection(
++    connection: &mut Option<zbus::Connection>,
++    owner: &mut Option<String>,
++    applied: &mut BTreeMap<String, BorderSpec>,
++) {
++    *connection = None;
++    *owner = None;
++    applied.clear();
++    invalidate_trust_cache();
++}
++
++async fn wait_border_command_or(
++    rx: &mut tokio::sync::mpsc::UnboundedReceiver<BorderCommand>,
++    desired: &mut BTreeMap<String, BorderSpec>,
++    until: Instant,
++) -> bool {
++    let delay = until.saturating_duration_since(Instant::now());
++    tokio::select! {
++        command = rx.recv() => match command {
++            Some(command) => {
++                apply_border_command(desired, command);
++                true
++            }
++            None => false,
++        },
++        _ = tokio::time::sleep(delay) => true,
++    }
++}
++
++fn border_worker(rx: tokio::sync::mpsc::UnboundedReceiver<BorderCommand>) {
++    let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
++        .enable_all()
++        .build()
++    else {
++        return;
++    };
++    runtime.block_on(border_worker_loop(rx));
++}
++
++/// Process-persistent border reconciliation. Keeping one session-bus
++/// connection for the worker's lifetime gives the helper a stable owner name:
++/// if this driver crashes or the connection closes, the helper can clear all
++/// borders owned by that connection. Reconnects drop all applied bookkeeping
++/// and re-send the retained desired state.
++async fn border_worker_loop(mut rx: tokio::sync::mpsc::UnboundedReceiver<BorderCommand>) {
++    let mut desired: BTreeMap<String, BorderSpec> = BTreeMap::new();
++    let mut applied: BTreeMap<String, BorderSpec> = BTreeMap::new();
++    let mut connection: Option<zbus::Connection> = None;
++    let mut owner: Option<String> = None;
++    let mut next_attempt = Instant::now();
++    let mut next_verify = Instant::now() + BORDER_VERIFY_INTERVAL;
++
++    loop {
++        loop {
++            match rx.try_recv() {
++                Ok(command) => apply_border_command(&mut desired, command),
++                Err(tokio::sync::mpsc::error::TryRecvError::Empty) => break,
++                Err(tokio::sync::mpsc::error::TryRecvError::Disconnected) => return,
++            }
++        }
++
++        let pending_sets = pending_border_applies(&desired, &applied);
++        let pending_clears = pending_border_clears(&desired, &applied);
++        if pending_sets.is_empty() && pending_clears.is_empty() {
++            if desired.is_empty() {
++                match rx.recv().await {
++                    Some(command) => apply_border_command(&mut desired, command),
++                    None => return,
++                }
++                continue;
++            }
++            // All desired borders are applied. Periodically verify liveness so
++            // a helper effect reload/restart is noticed and reconciled even
++            // while the persistent session connection remains open.
++            if connection.is_none() || owner.is_none() {
++                applied.clear();
++                continue;
++            }
++            let now = Instant::now();
++            if now < next_verify {
++                if !wait_border_command_or(&mut rx, &mut desired, next_verify).await {
++                    return;
++                }
++                continue;
++            }
++            next_verify = now + BORDER_VERIFY_INTERVAL;
++            let listed = {
++                let conn = connection.as_ref().expect("checked above");
++                let owner_name = owner.as_deref().expect("checked above");
++                border_list_call(conn, owner_name).await
++            };
++            match listed {
++                Ok(entries) => {
++                    if entries.is_empty() && !applied.is_empty() {
++                        // The helper no longer has our borders even though the
++                        // session connection survived (effect reload/restart).
++                        applied.clear();
++                        tracing::debug!(
++                            "KWin helper lost border state; reapplying desired borders"
++                        );
++                    }
++                }
++                Err(()) => {
++                    drop_border_connection(&mut connection, &mut owner, &mut applied);
++                    next_attempt = Instant::now() + BORDER_RECONNECT_RETRY;
++                    tracing::debug!("KWin border helper query failed; reconnecting");
++                }
++            }
++            continue;
++        }
++
++        let now = Instant::now();
++        if now < next_attempt {
++            if !wait_border_command_or(&mut rx, &mut desired, next_attempt).await {
++                return;
++            }
++            continue;
++        }
++
++        if owner.is_none() {
++            owner = border_owner();
++            if owner.is_none() {
++                next_attempt = Instant::now() + BORDER_UNAVAILABLE_RETRY;
++                continue;
++            }
++        }
++        if connection.is_none() {
++            let connected =
++                tokio::time::timeout(BORDER_CONNECT_TIMEOUT, zbus::Connection::session()).await;
++            match connected {
++                Ok(Ok(session)) => connection = Some(session),
++                _ => {
++                    owner = None;
++                    connection = None;
++                    applied.clear();
++                    invalidate_trust_cache();
++                    next_attempt = Instant::now() + BORDER_UNAVAILABLE_RETRY;
++                    continue;
++                }
++            }
++        }
++
++        let mut transport_failed = false;
++        for cursor in pending_clears {
++            let outcome = {
++                let conn = connection.as_ref().expect("connected above");
++                let owner_name = owner.as_deref().expect("resolved above");
++                border_clear_call(conn, owner_name, &cursor).await
++            };
++            match outcome {
++                Ok(BorderReply::Ok) => {
++                    applied.remove(&cursor);
++                }
++                Ok(BorderReply::Refused(error)) => {
++                    tracing::debug!(cursor = %cursor, "KWin border clear refused: {error}");
++                    // The helper answered for this cursor; do not retry forever.
++                    applied.remove(&cursor);
++                }
++                Ok(BorderReply::Invalid) | Err(()) => {
++                    drop_border_connection(&mut connection, &mut owner, &mut applied);
++                    next_attempt = Instant::now() + BORDER_RECONNECT_RETRY;
++                    tracing::debug!("KWin border clear failed; reconnecting");
++                    transport_failed = true;
++                    break;
++                }
++            }
++        }
++        if transport_failed {
++            continue;
++        }
++
++        let mut refused = false;
++        for (cursor, spec) in pending_sets {
++            let outcome = {
++                let conn = connection.as_ref().expect("connected above");
++                let owner_name = owner.as_deref().expect("resolved above");
++                border_set_call(conn, owner_name, &cursor, &spec).await
++            };
++            match outcome {
++                Ok(BorderReply::Ok) => {
++                    applied.insert(cursor, spec);
++                }
++                Ok(BorderReply::Refused(error)) => {
++                    if border_window_gone(&error) {
++                        tracing::debug!(
++                            cursor = %cursor,
++                            "KWin border target window is gone: {error}"
++                        );
++                        if desired.get(&cursor) == Some(&spec) {
++                            desired.remove(&cursor);
++                        }
++                    } else {
++                        tracing::debug!(cursor = %cursor, "KWin border set refused: {error}");
++                        refused = true;
++                    }
++                }
++                Ok(BorderReply::Invalid) | Err(()) => {
++                    drop_border_connection(&mut connection, &mut owner, &mut applied);
++                    next_attempt = Instant::now() + BORDER_RECONNECT_RETRY;
++                    tracing::debug!("KWin border set failed; reconnecting");
++                    transport_failed = true;
++                    break;
++                }
++            }
++        }
++        if transport_failed {
++            continue;
++        }
++        if refused {
++            next_attempt = Instant::now() + BORDER_REFUSAL_RETRY;
++        } else {
++            next_verify = Instant::now() + BORDER_VERIFY_INTERVAL;
++        }
++    }
++}
++
  fn parse_active_uuid(raw: &str) -> Option<String> {
      let windows: Vec<serde_json::Value> = serde_json::from_str(raw).ok()?;
      windows
-@@ -416,19 +825,27 @@ where
+@@ -416,19 +1258,27 @@ where
      B: serde::Serialize + zbus::zvariant::DynamicType + Send + 'static,
  {
      let owner = owner.to_owned();
@@ -32802,7 +34091,7 @@ index 5e6a23b..0f4be7c 100644
  }
  
  /// How many of the driver's events an armed gate let through and held back.
-@@ -511,9 +928,13 @@ impl InputGate {
+@@ -511,9 +1361,13 @@ impl InputGate {
                      drop(connection);
                  });
              })?;
@@ -32818,7 +34107,7 @@ index 5e6a23b..0f4be7c 100644
          Ok(Self {
              done: Some(done),
              report,
-@@ -525,9 +946,14 @@ impl InputGate {
+@@ -525,9 +1379,14 @@ impl InputGate {
          if let Some(done) = self.done.take() {
              let _ = done.send(());
          }
@@ -32835,7 +34124,7 @@ index 5e6a23b..0f4be7c 100644
      }
  }
  
-@@ -598,8 +1024,23 @@ pub fn parse_snapshot(raw: &str) -> Option<Vec<KwinWindow>> {
+@@ -598,8 +1457,23 @@ pub fn parse_snapshot(raw: &str) -> Option<Vec<KwinWindow>> {
                  }
              }
  
@@ -32859,7 +34148,7 @@ index 5e6a23b..0f4be7c 100644
                  pid: u32::try_from(value.get("pid")?.as_u64()?).ok()?,
                  title: value
                      .get("title")
-@@ -615,6 +1056,7 @@ pub fn parse_snapshot(raw: &str) -> Option<Vec<KwinWindow>> {
+@@ -615,6 +1489,7 @@ pub fn parse_snapshot(raw: &str) -> Option<Vec<KwinWindow>> {
                  y: json_i32(&value, "y")?,
                  width: json_u32(&value, "w")?,
                  height: json_u32(&value, "h")?,
@@ -32867,30 +34156,31 @@ index 5e6a23b..0f4be7c 100644
                  active,
                  minimized: value.get("minimized")?.as_bool()?,
                  stacking: usize::try_from(value.get("stacking")?.as_u64()?).ok()?,
-@@ -752,18 +1194,131 @@ mod tests {
+@@ -752,18 +1627,139 @@ mod tests {
      #[test]
      fn kwinrc_starts_the_helper_only_with_its_own_key_set_true_under_plugins() {
          assert!(autostart_set(
 -            "[Plugins]\ncua_kwin_target_helperEnabled=true\n"
-+            "[Plugins]\ncua_kwin_target_helper_p5Enabled=true\n"
++            "[Plugins]\ncua_kwin_target_helper_p6Enabled=true\n"
          ));
 -        assert!(autostart_set("[Desktops]\nRows=1\n\n[Plugins]\nblurEnabled=false\ncua_kwin_target_helperEnabled = true\n"));
-+        assert!(autostart_set("[Desktops]\nRows=1\n\n[Plugins]\nblurEnabled=false\ncua_kwin_target_helper_p5Enabled = true\n"));
++        assert!(autostart_set("[Desktops]\nRows=1\n\n[Plugins]\nblurEnabled=false\ncua_kwin_target_helper_p6Enabled = true\n"));
          assert!(!autostart_set(
 -            "[Plugins]\ncua_kwin_target_helperEnabled=false\n"
-+            "[Plugins]\ncua_kwin_target_helper_p5Enabled=false\n"
++            "[Plugins]\ncua_kwin_target_helper_p6Enabled=false\n"
          ));
          assert!(!autostart_set("[Plugins]\nblurEnabled=true\n"));
          // The same key under another group is not KWin's plugin switch.
          assert!(!autostart_set(
 -            "[Plugins]\n[Other]\ncua_kwin_target_helperEnabled=true\n"
-+            "[Plugins]\n[Other]\ncua_kwin_target_helper_p5Enabled=true\n"
++            "[Plugins]\n[Other]\ncua_kwin_target_helper_p6Enabled=true\n"
          ));
          assert!(!autostart_set(""));
 +        // Older helper ids are legacy keys, not the current switch.
 +        assert_eq!(
 +            LEGACY_EFFECTS,
 +            &[
++                "cua_kwin_target_helper_p5",
 +                "cua_kwin_target_helper_p4",
 +                "cua_kwin_target_helper_p3",
 +                "cua_kwin_target_helper",
@@ -32904,32 +34194,39 @@ index 5e6a23b..0f4be7c 100644
 +        }
 +        assert!(!autostart_set_for(
 +            LEGACY_EFFECTS[0],
-+            "[Plugins]\ncua_kwin_target_helper_p5Enabled=true\n"
++            "[Plugins]\ncua_kwin_target_helper_p6Enabled=true\n"
 +        ));
 +    }
 +
 +    #[test]
 +    fn protocol_versions_map_to_their_own_effect_ids() {
-+        assert_eq!(PROTOCOL_VERSION, 5);
++        assert_eq!(PROTOCOL_VERSION, 6);
++        assert_eq!(BORDER_PROTOCOL_VERSION, 6);
 +        assert_eq!(MOTION_PROTOCOL_VERSION, 5);
 +        assert_eq!(EXPOSURE_RECT_PROTOCOL_VERSION, 5);
-+        assert_eq!(EFFECT, "cua_kwin_target_helper_p5");
++        assert_eq!(EFFECT, "cua_kwin_target_helper_p6");
 +        assert_eq!(effect_for_version(2), "cua_kwin_target_helper");
 +        assert_eq!(effect_for_version(3), "cua_kwin_target_helper_p3");
 +        assert_eq!(effect_for_version(4), "cua_kwin_target_helper_p4");
 +        assert_eq!(effect_for_version(5), "cua_kwin_target_helper_p5");
-+        // Owner ranges accept protocol 5 and the older supported versions.
-+        assert!(helper_version_supported(1, 5));
++        assert_eq!(effect_for_version(6), "cua_kwin_target_helper_p6");
++        // Owner ranges accept protocol 6 and the older supported versions.
++        assert!(helper_version_supported(1, 6));
 +        assert!(helper_version_supported(4, 4));
 +        assert!(helper_version_supported(4, 5));
++        assert!(helper_version_supported(4, 6));
 +        assert!(!helper_version_supported(4, 3));
 +        assert!(helper_version_supported(MOTION_PROTOCOL_VERSION, 5));
++        assert!(helper_version_supported(MOTION_PROTOCOL_VERSION, 6));
 +        assert!(!helper_version_supported(MOTION_PROTOCOL_VERSION, 4));
 +        assert!(!helper_version_supported(MOTION_PROTOCOL_VERSION, 3));
 +        assert!(helper_version_supported(EXPOSURE_RECT_PROTOCOL_VERSION, 5));
++        assert!(helper_version_supported(EXPOSURE_RECT_PROTOCOL_VERSION, 6));
 +        assert!(!helper_version_supported(EXPOSURE_RECT_PROTOCOL_VERSION, 4));
++        assert!(helper_version_supported(BORDER_PROTOCOL_VERSION, 6));
++        assert!(!helper_version_supported(BORDER_PROTOCOL_VERSION, 5));
 +        // A future helper version is outside the supported range.
-+        assert!(!helper_version_supported(1, 6));
++        assert!(!helper_version_supported(1, 7));
 +    }
 +
 +    #[test]
@@ -33003,6 +34300,143 @@ index 5e6a23b..0f4be7c 100644
      }
  
      #[test]
+@@ -829,4 +1825,136 @@ mod tests {
+             "the KWin input gate did not report: this input gate is not armed"
+         );
+     }
++
++    #[test]
++    fn border_replies_parse_success_refusal_and_invalid_payloads() {
++        assert_eq!(
++            parse_border_reply(r#"{"ok":true,"cursor":"main","uuid":"abc"}"#),
++            BorderReply::Ok
++        );
++        assert_eq!(
++            parse_border_reply(r#"{"error":"no live window has this id"}"#),
++            BorderReply::Refused("no live window has this id".into())
++        );
++        assert_eq!(parse_border_reply(r#"{"ok":false}"#), BorderReply::Invalid);
++        assert_eq!(parse_border_reply(r#"{}"#), BorderReply::Invalid);
++        assert_eq!(parse_border_reply("not json"), BorderReply::Invalid);
++        assert_eq!(parse_border_reply("[]"), BorderReply::Invalid);
++        assert_eq!(parse_border_reply(r#"{"error":42}"#), BorderReply::Invalid);
++        assert!(border_window_gone("no live window has this id"));
++        assert!(border_window_gone("No Live Window Has This Id"));
++        assert!(!border_window_gone("an input gate is armed"));
++    }
++
++    #[test]
++    fn border_reconciliation_plans_only_real_desired_changes() {
++        let mut desired = BTreeMap::new();
++        let mut applied = BTreeMap::new();
++        let red = BorderSpec {
++            uuid: "win-a".into(),
++            color: "#ff0000".into(),
++            thickness: DEFAULT_BORDER_THICKNESS,
++        };
++        let green = BorderSpec {
++            uuid: "win-a".into(),
++            color: "#00ff00".into(),
++            thickness: DEFAULT_BORDER_THICKNESS,
++        };
++        let blue = BorderSpec {
++            uuid: "win-b".into(),
++            color: "#0000ff".into(),
++            thickness: DEFAULT_BORDER_THICKNESS,
++        };
++
++        apply_border_command(
++            &mut desired,
++            BorderCommand::Set {
++                cursor: "a".into(),
++                spec: red.clone(),
++            },
++        );
++        assert_eq!(
++            pending_border_applies(&desired, &applied),
++            vec![("a".to_owned(), red.clone())]
++        );
++        assert!(pending_border_clears(&desired, &applied).is_empty());
++
++        applied.insert("a".into(), red.clone());
++        assert!(pending_border_applies(&desired, &applied).is_empty());
++        assert!(pending_border_clears(&desired, &applied).is_empty());
++
++        // Repeating the same desired spec does not plan a redundant D-Bus call.
++        apply_border_command(
++            &mut desired,
++            BorderCommand::Set {
++                cursor: "a".into(),
++                spec: red.clone(),
++            },
++        );
++        assert!(pending_border_applies(&desired, &applied).is_empty());
++
++        // A changed spec replaces in place; a new cursor is added.
++        apply_border_command(
++            &mut desired,
++            BorderCommand::Set {
++                cursor: "a".into(),
++                spec: green.clone(),
++            },
++        );
++        apply_border_command(
++            &mut desired,
++            BorderCommand::Set {
++                cursor: "b".into(),
++                spec: blue.clone(),
++            },
++        );
++        assert_eq!(
++            pending_border_applies(&desired, &applied),
++            vec![
++                ("a".to_owned(), green.clone()),
++                ("b".to_owned(), blue.clone())
++            ]
++        );
++        assert!(pending_border_clears(&desired, &applied).is_empty());
++
++        applied.insert("a".into(), green.clone());
++        applied.insert("b".into(), blue);
++        assert!(pending_border_applies(&desired, &applied).is_empty());
++
++        // Clearing one cursor keeps the other applied border.
++        apply_border_command(&mut desired, BorderCommand::Clear { cursor: "a".into() });
++        assert_eq!(
++            pending_border_clears(&desired, &applied),
++            vec!["a".to_owned()]
++        );
++        assert!(pending_border_applies(&desired, &applied).is_empty());
++
++        // Clear-all empties desired state and plans clears for every applied key.
++        apply_border_command(&mut desired, BorderCommand::ClearAll);
++        assert!(desired.is_empty());
++        assert_eq!(
++            pending_border_clears(&desired, &applied),
++            vec!["a".to_owned(), "b".to_owned()]
++        );
++        assert!(pending_border_applies(&desired, &applied).is_empty());
++    }
++
++    #[test]
++    fn border_cursor_normalization_and_options_match_protocol_six() {
++        assert_eq!(normalize_border_cursor(""), "default");
++        assert_eq!(normalize_border_cursor("agent-1"), "agent-1");
++        assert_eq!(DEFAULT_BORDER_THICKNESS, 3.0);
++
++        let spec = BorderSpec {
++            uuid: "win".into(),
++            color: "#112233".into(),
++            thickness: DEFAULT_BORDER_THICKNESS,
++        };
++        let options: serde_json::Value = serde_json::from_str(&border_options_json(&spec)).unwrap();
++        assert_eq!(
++            options.get("color").and_then(|v| v.as_str()),
++            Some("#112233")
++        );
++        assert_eq!(options.get("thickness").and_then(|v| v.as_f64()), Some(3.0));
++    }
+ }
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_input.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_input.rs
 new file mode 100644
 index 0000000..828640a
@@ -34633,7 +36067,7 @@ index 91fb2fd..c1dc757 100644
  
  const UNASKED: &str =
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs
-index 0e9a3ab..6730ac2 100644
+index 0e9a3ab..44739bc 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs
 @@ -27,6 +27,7 @@ pub mod kwin_access;
@@ -34644,7 +36078,15 @@ index 0e9a3ab..6730ac2 100644
  #[cfg(feature = "portal-input")]
  mod kwin_keystate;
  pub(crate) mod logical_layout;
-@@ -1904,7 +1905,7 @@ impl DesktopInputSpace {
+@@ -43,6 +44,7 @@ mod region_route;
+ pub mod shell_helper;
+ pub mod sway_ipc;
+ mod text_keys;
++pub(crate) mod window_border;
+ mod xkb;
+ pub(crate) use text_keys::NOTHING_TYPED;
+ mod virtual_keyboard;
+@@ -1904,7 +1906,7 @@ impl DesktopInputSpace {
          anyhow::ensure!(
              snapshot.frame.outputs.len() <= 1
                  || snapshot.frame.output_contains_layout(layout_x, layout_y),
@@ -34653,7 +36095,7 @@ index 0e9a3ab..6730ac2 100644
          );
          if let Some(distorted) = &self.kwin_distorted {
              distorted.admit(&snapshot.frame, (x, y), (layout_x, layout_y))?;
-@@ -3301,6 +3302,56 @@ pub fn hotkey(window_id: u64, keys: &[String]) -> anyhow::Result<()> {
+@@ -3301,6 +3303,56 @@ pub fn hotkey(window_id: u64, keys: &[String]) -> anyhow::Result<()> {
      chord_into(Some(window_id), keys)
  }
  
@@ -34710,7 +36152,7 @@ index 0e9a3ab..6730ac2 100644
  /// Send a chord while an outer exact-container focus guard is active.
  pub fn hotkey_focused(keys: &[String]) -> anyhow::Result<()> {
      chord_into(None, keys)
-@@ -3726,10 +3777,13 @@ fn libei_wait_keyboard_ready() -> anyhow::Result<()> {
+@@ -3726,10 +3778,13 @@ fn libei_wait_keyboard_ready() -> anyhow::Result<()> {
  
  #[cfg(feature = "portal-input")]
  fn libei_click(x: i32, y: i32, count: u32, button: u8) -> anyhow::Result<()> {
@@ -34725,7 +36167,7 @@ index 0e9a3ab..6730ac2 100644
  fn libei_click_with(
      x: i32,
      y: i32,
-@@ -3751,7 +3805,6 @@ fn libei_click_with(
+@@ -3751,7 +3806,6 @@ fn libei_click_with(
  #[cfg(feature = "portal-input")]
  fn libei_click_point(x: i32, y: i32, count: u32, button: u8) -> anyhow::Result<()> {
      let btn = cua_button_to_libei(button);
@@ -34733,7 +36175,7 @@ index 0e9a3ab..6730ac2 100644
      for i in 0..count.max(1) {
          if i > 0 {
              crate::interaction::pause(std::time::Duration::from_millis(80));
-@@ -3833,14 +3886,92 @@ fn libei_type_text(text: &str) -> anyhow::Result<()> {
+@@ -3833,14 +3887,92 @@ fn libei_type_text(text: &str) -> anyhow::Result<()> {
      if text.is_empty() {
          return Ok(());
      }
@@ -34828,7 +36270,7 @@ index 0e9a3ab..6730ac2 100644
  }
  
  #[cfg(feature = "portal-input")]
-@@ -3864,7 +3995,8 @@ fn libei_hotkey(mods: &[String], key: &str) -> anyhow::Result<()> {
+@@ -3864,7 +3996,8 @@ fn libei_hotkey(mods: &[String], key: &str) -> anyhow::Result<()> {
      transitions.push(Press(keycode));
      transitions.push(Release(keycode));
      transitions.extend(modifier_codes.iter().rev().copied().map(Release));
@@ -34838,7 +36280,7 @@ index 0e9a3ab..6730ac2 100644
  }
  
  /// Map cua key names to Linux evdev keycodes for the libei `press_key` path
-@@ -5513,8 +5645,15 @@ mod tests {
+@@ -5513,8 +5646,15 @@ mod tests {
          fn click_adapter_does_not_clamp_or_shift_second_monitor_point() {
              let (result, events) = record(|| libei_click(6237, 1014, 1, 1));
              result.unwrap();
@@ -34856,7 +36298,7 @@ index 0e9a3ab..6730ac2 100644
          }
  
          #[test]
-@@ -5522,7 +5661,7 @@ mod tests {
+@@ -5522,7 +5662,7 @@ mod tests {
              let (result, events) = record(|| libei_click_with(0, 0, 1, 1, || Ok((3840, 2160))));
              result.unwrap();
              assert!(!events.contains(&motion(0.0, 0.0)));
@@ -34865,7 +36307,7 @@ index 0e9a3ab..6730ac2 100644
              let buttons: Vec<bool> = events
                  .iter()
                  .filter_map(|e| match e {
-@@ -5537,18 +5676,23 @@ mod tests {
+@@ -5537,18 +5677,23 @@ mod tests {
          fn desktop_click_adapter_keeps_literal_origin() {
              let (result, events) = record(|| libei_click_point(0, 0, 1, 1));
              result.unwrap();
@@ -34892,7 +36334,7 @@ index 0e9a3ab..6730ac2 100644
          }
  
          #[test]
-@@ -5568,7 +5712,11 @@ mod tests {
+@@ -5568,7 +5713,11 @@ mod tests {
              result.unwrap();
              assert_eq!(
                  events,
@@ -34906,10 +36348,21 @@ index 0e9a3ab..6730ac2 100644
          }
  
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/overlay.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/overlay.rs
-index 074dcc4..9fa8dfc 100644
+index 074dcc4..15ac5a2 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/wayland/overlay.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/overlay.rs
-@@ -427,6 +427,11 @@ struct OverlayState {
+@@ -129,6 +129,10 @@ fn tx() -> Option<&'static Sender<WlOverlayCmd>> {
+ /// Lazily start the owner thread. Idempotent — safe to call from every
+ /// MCP tool invocation; subsequent calls are no-ops. The thread connects to
+ /// Wayland only after receiving a renderer command for a live cursor key.
++pub(crate) fn target_window_border_enabled() -> bool {
++    CONFIG_ENABLED.load(Ordering::Acquire)
++}
++
+ pub fn ensure_started() -> bool {
+     if !CONFIG_ENABLED.load(Ordering::Acquire) {
+         return false;
+@@ -427,6 +431,11 @@ struct OverlayState {
      /// Usually this contains exactly one output; keeping a set makes hide,
      /// removal, and topology changes clear every previously painted surface.
      painted_outputs: HashSet<u32>,
@@ -34921,7 +36374,7 @@ index 074dcc4..9fa8dfc 100644
      /// Configured layer surfaces that have received at least one wl_buffer.
      /// This is intentionally separate from `painted_outputs`: every new or
      /// reconfigured surface needs a one-shot transparent commit to complete
-@@ -575,6 +580,7 @@ impl OverlayState {
+@@ -575,6 +584,7 @@ impl OverlayState {
              xdg_output_manager: None,
              outputs: HashMap::new(),
              painted_outputs: HashSet::new(),
@@ -34929,7 +36382,7 @@ index 074dcc4..9fa8dfc 100644
              initialized_outputs: HashSet::new(),
              topology_dirty: false,
              // The default slot preserves the launch-time cursor id, while
-@@ -619,6 +625,111 @@ fn apply_keyed_command(
+@@ -619,6 +629,111 @@ fn apply_keyed_command(
      outcome.is_dirty()
  }
  
@@ -35041,7 +36494,7 @@ index 074dcc4..9fa8dfc 100644
  fn remove_keyed_core(render: &mut WlRenderMap, key: CursorKey) -> bool {
      matches!(
          render.remove(key),
-@@ -741,6 +852,7 @@ fn visible_cores_for_output<'a>(
+@@ -741,6 +856,7 @@ fn visible_cores_for_output<'a>(
          .iter()
          .filter(|(_, core)| {
              core.is_revealed()
@@ -35049,7 +36502,7 @@ index 074dcc4..9fa8dfc 100644
                  && (select_output(layouts, core.pos.0, core.pos.1)
                      .is_some_and(|selected| selected.id == output_id)
                      // A cursor on another output whose trail or glow reaches
-@@ -921,6 +1033,7 @@ fn owner_thread(rx: Receiver<WlOverlayCmd>) -> anyhow::Result<()> {
+@@ -921,6 +1037,7 @@ fn owner_thread(rx: Receiver<WlOverlayCmd>) -> anyhow::Result<()> {
      // maintenance roundtrip once per second so output topology changes are
      // observed; full-display SHM work remains limited to visual changes.
      let mut last_tick = Instant::now();
@@ -35057,7 +36510,7 @@ index 074dcc4..9fa8dfc 100644
      let mut frame_tick_needed = false;
      let mut startup_command = Some(first_command);
      loop {
-@@ -947,6 +1060,7 @@ fn owner_thread(rx: Receiver<WlOverlayCmd>) -> anyhow::Result<()> {
+@@ -947,6 +1064,7 @@ fn owner_thread(rx: Receiver<WlOverlayCmd>) -> anyhow::Result<()> {
          let mut dirty = false;
          let mut shutdown = false;
          let mut pending = first_cmd;
@@ -35065,7 +36518,7 @@ index 074dcc4..9fa8dfc 100644
          let frame = output_frame(&state);
          loop {
              let received = pending.take().map(Ok).unwrap_or_else(|| rx.try_recv());
-@@ -956,6 +1070,7 @@ fn owner_thread(rx: Receiver<WlOverlayCmd>) -> anyhow::Result<()> {
+@@ -956,6 +1074,7 @@ fn owner_thread(rx: Receiver<WlOverlayCmd>) -> anyhow::Result<()> {
                      break;
                  }
                  Ok(WlOverlayCmd::MoveAndWait { key, x, y, arrival }) => {
@@ -35073,7 +36526,7 @@ index 074dcc4..9fa8dfc 100644
                      if state.render.ended.contains(&key) || !arrival.is_pending() {
                          arrival.cancel();
                          continue;
-@@ -998,13 +1113,16 @@ fn owner_thread(rx: Receiver<WlOverlayCmd>) -> anyhow::Result<()> {
+@@ -998,13 +1117,16 @@ fn owner_thread(rx: Receiver<WlOverlayCmd>) -> anyhow::Result<()> {
                      dirty = true;
                  }
                  Ok(WlOverlayCmd::Cmd { key, cmd }) => {
@@ -35090,7 +36543,7 @@ index 074dcc4..9fa8dfc 100644
                      revive_key(&mut state.render, key);
                  }
                  Err(crossbeam_channel::TryRecvError::Empty) => break,
-@@ -1054,8 +1172,28 @@ fn owner_thread(rx: Receiver<WlOverlayCmd>) -> anyhow::Result<()> {
+@@ -1054,8 +1176,28 @@ fn owner_thread(rx: Receiver<WlOverlayCmd>) -> anyhow::Result<()> {
                      dirty |= topology_was_dirty || state.topology_dirty;
                      state.topology_dirty = false;
                  }
@@ -35119,7 +36572,7 @@ index 074dcc4..9fa8dfc 100644
          let next_frame_tick_needed = any_core_needs_frame_tick(&state.render.cursors);
          if dirty || frame_tick_needed || next_frame_tick_needed {
              redraw(&mut state, &shm, &qh)?;
-@@ -1085,6 +1223,7 @@ enum WlWait {
+@@ -1085,6 +1227,7 @@ enum WlWait {
      Frame,
      Deadline(Duration),
      Maintenance(Duration),
@@ -35127,7 +36580,7 @@ index 074dcc4..9fa8dfc 100644
  }
  
  enum WlWake {
-@@ -1100,7 +1239,7 @@ fn wait_for_work(rx: &Receiver<WlOverlayCmd>, wait: WlWait) -> WlWake {
+@@ -1100,7 +1243,7 @@ fn wait_for_work(rx: &Receiver<WlOverlayCmd>, wait: WlWait) -> WlWake {
              Err(crossbeam_channel::RecvTimeoutError::Timeout) => WlWake::Timeout,
              Err(crossbeam_channel::RecvTimeoutError::Disconnected) => WlWake::Disconnected,
          },
@@ -35136,7 +36589,7 @@ index 074dcc4..9fa8dfc 100644
              match rx.recv_timeout(timeout) {
                  Ok(cmd) => WlWake::Command(cmd),
                  Err(crossbeam_channel::RecvTimeoutError::Timeout) => WlWake::Timeout,
-@@ -1111,6 +1250,9 @@ fn wait_for_work(rx: &Receiver<WlOverlayCmd>, wait: WlWait) -> WlWake {
+@@ -1111,6 +1254,9 @@ fn wait_for_work(rx: &Receiver<WlOverlayCmd>, wait: WlWait) -> WlWake {
  }
  
  const TOPOLOGY_MAINTENANCE_INTERVAL: Duration = Duration::from_secs(1);
@@ -35146,7 +36599,7 @@ index 074dcc4..9fa8dfc 100644
  
  fn next_wait(
      cores: &CursorMap<RenderStateCore>,
-@@ -1123,9 +1265,20 @@ fn next_wait(
+@@ -1123,9 +1269,20 @@ fn next_wait(
      if frame_tick_needed || any_core_needs_frame_tick(cores) {
          return WlWait::Frame;
      }
@@ -35168,7 +36621,7 @@ index 074dcc4..9fa8dfc 100644
      }
  }
  
-@@ -1190,7 +1343,7 @@ fn redraw(
+@@ -1190,7 +1347,7 @@ fn redraw(
          .render
          .cursors
          .values()
@@ -35177,7 +36630,7 @@ index 074dcc4..9fa8dfc 100644
          .map(|core| core.pos);
      let (mut selected, mut targets) = frame_plan(
          &layouts,
-@@ -1206,7 +1359,7 @@ fn redraw(
+@@ -1206,7 +1363,7 @@ fn redraw(
          .render
          .cursors
          .values()
@@ -35186,7 +36639,7 @@ index 074dcc4..9fa8dfc 100644
          .filter_map(|core| core.effect_bounds());
      for id in effect_spill_outputs(&layouts, effect_rects) {
          if selected.insert(id) && !targets.iter().any(|target| target.id == id) {
-@@ -2475,6 +2628,152 @@ mod tests {
+@@ -2475,6 +2632,152 @@ mod tests {
          assert!(!ensure_started());
          assert_eq!(TX.get().is_some(), had_thread);
      }
@@ -35339,3 +36792,89 @@ index 074dcc4..9fa8dfc 100644
  }
  
  #[cfg(test)]
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/window_border.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/window_border.rs
+new file mode 100644
+index 0000000..cfbd801
+--- /dev/null
++++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/window_border.rs
+@@ -0,0 +1,80 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 Cua AI, Inc.
++
++//! KWin target-window border bridge.
++//!
++//! The protocol-6 KWin helper draws the border as a native scene child of the
++//! controlled window. This module only maps a driver cursor/session key and a
++//! synthetic window id to the helper's keyed border API. It never touches
++//! focus, input or stacking, and it is a no-op on X11 and non-KWin Wayland
++//! sessions. The helper worker is asynchronous, so an action never waits on
++//! D-Bus just to update the highlight.
++
++use serde_json::Value;
++
++use super::{is_wayland, kwin_capture, kwin_helper};
++
++/// Highlight `window_id` as the target owned by `cursor_key`. An unknown or
++/// vanished KWin window clears the key's previous border instead of leaving a
++/// stale highlight on the old target.
++pub(crate) fn show(cursor_key: &str, window_id: u64) {
++    if cursor_key.is_empty()
++        || !is_wayland()
++        || !super::overlay::target_window_border_enabled()
++        || !crate::overlay::draws_cursor(cursor_key)
++    {
++        return;
++    }
++    match kwin_capture::uuid_for(window_id) {
++        Some(uuid) => {
++            let color = cursor_overlay::session_fill_hex(cursor_key);
++            kwin_helper::set_window_border(cursor_key, &uuid, &color);
++        }
++        None => kwin_helper::clear_window_border(cursor_key),
++    }
++}
++
++/// Remove the highlight owned by `cursor_key`.
++pub(crate) fn clear(cursor_key: &str) {
++    if cursor_key.is_empty() || !is_wayland() || !super::overlay::target_window_border_enabled() {
++        return;
++    }
++    kwin_helper::clear_window_border(cursor_key);
++}
++
++/// Highlight a window using the session key stamped into `args`.
++pub(crate) fn show_for_args(args: &Value, window_id: u64) {
++    show(
++        &cua_driver_core::tool_args::resolve_session_key(args),
++        window_id,
++    );
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn empty_keys_are_ignored_without_touching_the_helper() {
++        show("", 42);
++        clear("");
++    }
++
++    #[test]
++    fn session_key_precedence_matches_the_cursor_registry() {
++        let args = serde_json::json!({
++            "session": "public",
++            "_session_id": "trusted",
++            "cursor_id": "legacy"
++        });
++        assert_eq!(
++            cua_driver_core::tool_args::resolve_session_key(&args),
++            "public"
++        );
++        let trusted = serde_json::json!({"_session_id": "trusted"});
++        assert_eq!(
++            cua_driver_core::tool_args::resolve_session_key(&trusted),
++            "trusted"
++        );
++    }
++}
