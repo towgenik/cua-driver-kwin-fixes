@@ -1,5 +1,5 @@
 diff --git a/libs/cua-driver/contract/manifest.json b/libs/cua-driver/contract/manifest.json
-index 2bb27c6..9ce60cb 100644
+index 2bb27c6e0abbe8c90d0232e6825ccaee8e5e137b..9ce60cbd2a056a5abdef2bbef8300a81f92e2e28 100644
 --- a/libs/cua-driver/contract/manifest.json
 +++ b/libs/cua-driver/contract/manifest.json
 @@ -280,6 +280,74 @@
@@ -792,7 +792,7 @@ index 2bb27c6..9ce60cb 100644
              "enum": [
                "accessibility",
 diff --git a/libs/cua-driver/docs/action-support.md b/libs/cua-driver/docs/action-support.md
-index fafb181..7f3ea8c 100644
+index fafb1819bd5844618628ae19f3049b5e0c2ebb87..7f3ea8cd370b5832a36becbe847500950ac4a807 100644
 --- a/libs/cua-driver/docs/action-support.md
 +++ b/libs/cua-driver/docs/action-support.md
 @@ -79,7 +79,7 @@ are capabilities, not one uniform API.
@@ -805,7 +805,7 @@ index fafb181..7f3ea8c 100644
  
  PX background left-click rows may resolve the screen point to an actionable
 diff --git a/libs/cua-driver/docs/cursor-themes.md b/libs/cua-driver/docs/cursor-themes.md
-index d2c62f9..27b10c1 100644
+index d2c62f947e64fbeedc653f89ddad148774c74aa5..27b10c11b349864e914ebfa648729cfd57e088c4 100644
 --- a/libs/cua-driver/docs/cursor-themes.md
 +++ b/libs/cua-driver/docs/cursor-themes.md
 @@ -122,6 +122,22 @@ duration drive the same shared pointer-anchor transform on macOS, Windows, X11,
@@ -832,7 +832,7 @@ index d2c62f9..27b10c1 100644
  indicator, an authorization prompt, or evidence that a tool call succeeded.
  Authorization is enforced separately.
 diff --git a/libs/cua-driver/docs/kwin-window-capture.md b/libs/cua-driver/docs/kwin-window-capture.md
-index 163c807..2a0bdad 100644
+index 163c8073bdccf20ea67878b28974f31bbab8d7ea..2a0bdadec87447a0ef78f8ec6f28ac253aed6230 100644
 --- a/libs/cua-driver/docs/kwin-window-capture.md
 +++ b/libs/cua-driver/docs/kwin-window-capture.md
 @@ -9,9 +9,11 @@ The native KWin capture adapter uses Plasma window-management UUIDs and
@@ -923,7 +923,7 @@ index 163c807..2a0bdad 100644
  consult the portal itself. A permission store that doesn't answer counts as a
 diff --git a/libs/cua-driver/docs/runtime-decision-layer.md b/libs/cua-driver/docs/runtime-decision-layer.md
 new file mode 100644
-index 0000000..76a9a04
+index 0000000000000000000000000000000000000000..76a9a04e66fcc0cc470cb56cc8836cbb3b307e0c
 --- /dev/null
 +++ b/libs/cua-driver/docs/runtime-decision-layer.md
 @@ -0,0 +1,533 @@
@@ -1461,10 +1461,19 @@ index 0000000..76a9a04
 +return {session, route: r.route, attempted: r.attempted};
 +```
 diff --git a/libs/cua-driver/kwin-target-helper/CMakeLists.txt b/libs/cua-driver/kwin-target-helper/CMakeLists.txt
-index 1169151..54914cd 100644
+index 116915102e79f631467c2fbdafcd2e91a406dbae..044ca8605f9a60f8e1793e26d135508c750a8dc5 100644
 --- a/libs/cua-driver/kwin-target-helper/CMakeLists.txt
 +++ b/libs/cua-driver/kwin-target-helper/CMakeLists.txt
-@@ -16,8 +16,8 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+@@ -9,6 +9,8 @@ set(BUILD_SHARED_LIBS ON)
+ find_package(Qt6 REQUIRED COMPONENTS Core DBus Gui Widgets)
+ find_package(KF6CoreAddons REQUIRED)
+ find_package(KWin REQUIRED)
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
+ include(KDEInstallDirs)
+ include(KDECMakeSettings)
+ # Older ECM (Debian 13) unsets this, which would put the plugin under /kwin.
+@@ -16,8 +18,8 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
  set(KDE_INSTALL_PLUGINDIR "${CMAKE_INSTALL_LIBDIR}/qt6/plugins")
  set(KDE_INSTALL_QTPLUGINDIR "${CMAKE_INSTALL_LIBDIR}/qt6/plugins")
  
@@ -1475,9 +1484,9 @@ index 1169151..54914cd 100644
 -target_compile_features(cua_kwin_target_helper PRIVATE cxx_std_20)
 -target_link_libraries(cua_kwin_target_helper PRIVATE KWin::kwin Qt6::Core Qt6::DBus)
 +target_compile_features(cua_kwin_target_helper_p6 PRIVATE cxx_std_23)
-+target_link_libraries(cua_kwin_target_helper_p6 PRIVATE KWin::kwin Qt6::Core Qt6::DBus wayland-server)
++target_link_libraries(cua_kwin_target_helper_p6 PRIVATE KWin::kwin Qt6::Core Qt6::DBus wayland-server PkgConfig::XKBCOMMON)
 diff --git a/libs/cua-driver/kwin-target-helper/README.md b/libs/cua-driver/kwin-target-helper/README.md
-index 8a1285b..3e3c80d 100644
+index 8a1285bb979d82dba1cc7d7f982cfee6f0d01831..3691773e60f38bf1be2a5955488fee3ce8f8acd7 100644
 --- a/libs/cua-driver/kwin-target-helper/README.md
 +++ b/libs/cua-driver/kwin-target-helper/README.md
 @@ -7,13 +7,33 @@ or Qt ABI.
@@ -1513,7 +1522,7 @@ index 8a1285b..3e3c80d 100644
  ## Requirements
  
 -- KDE Plasma/KWin 6 with a matching KWin development package
-+- KDE Plasma/KWin 6.8 or newer (built and verified against KWin 6.8.4); protocol 6 uses KWin's `OutlinedBorderItem` scene API and matching development headers
++- KDE Plasma/KWin 6.6 or newer with matching development headers (built and verified against KWin 6.8.4; Ubuntu 26.04's KWin 6.6 compiles protocol 6, while stock Debian 13's KWin 6.3 lacks the required `OutlinedBorderItem`/keyboard APIs)
 +- Wayland server development headers (`wayland-server`, part of the KWin dev stack)
  - Qt 6 development files
  - ECM/KF6CoreAddons development files
@@ -1686,18 +1695,18 @@ index 8a1285b..3e3c80d 100644
 +updates, and idempotent `ClearWindowBorder`. `tests/session.sh` expects protocol
 +6 status text and the `cua_kwin_target_helper_p6` plugin id/autostart key. The
 +suite needs podman or docker, and `/dev/dri` for the window capture the pixel
-+click reads first. Note that protocol 6 uses KWin 6.8's `OutlinedBorderItem`
-+API, so container images based on older KWin releases need matching KWin 6.8+
-+development headers.
++click reads first. Note that protocol 6 uses KWin's `OutlinedBorderItem` scene
++API (present from KWin 6.6; stock Debian 13's KWin 6.3 lacks it), so container
++images based on older KWin releases need matching KWin 6.6+ development headers.
  
  The headless KWin runs with its Wayland and screenshot permission checks off,
  because those read KDE's application cache, which the throwaway session never
 diff --git a/libs/cua-driver/kwin-target-helper/build-local.sh b/libs/cua-driver/kwin-target-helper/build-local.sh
 new file mode 100755
-index 0000000..ff0cbbf
+index 0000000000000000000000000000000000000000..6a6449077255eb8725f27c0e746d8e86c5d35bed
 --- /dev/null
 +++ b/libs/cua-driver/kwin-target-helper/build-local.sh
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,101 @@
 +#!/usr/bin/env bash
 +# Build the Cua KWin target helper (protocol 6) against the installed KWin/Qt
 +# and install it into the user Qt plugin path. No root needed.
@@ -1716,30 +1725,61 @@ index 0000000..ff0cbbf
 +# requires a fresh plugin id configured in both this script and the Rust driver.
 +set -euo pipefail
 +here="$(cd "$(dirname "$0")" && pwd)"
-+moc="${QT6_MOC:-/usr/lib/qt6/moc}"
 +plugin_name="${CUA_KWIN_HELPER_PLUGIN:-cua_kwin_target_helper_p6}"
-+plugin_dir="${HOME}/.local/lib/qt6/plugins/kwin/effects/plugins"
 +out="$(mktemp -d)"
 +trap 'rm -rf "$out"' EXIT
 +
-+if [ ! -x "$moc" ]; then
-+    echo "Qt6 moc not found at $moc (set QT6_MOC)" >&2
++find_moc() {
++    local candidate
++    for candidate in \
++        "${QT6_MOC:-}" \
++        "$(qmake6 -query QT_HOST_LIBEXECS 2>/dev/null || true)/moc" \
++        "$(qtpaths6 --query QT_HOST_LIBEXECS 2>/dev/null || true)/moc" \
++        "$(pkg-config --variable=libexecdir Qt6Core 2>/dev/null || true)/moc" \
++        /usr/lib/qt6/moc /usr/lib/qt6/libexec/moc /usr/lib64/qt6/moc \
++        /usr/lib64/qt6/libexec/moc /usr/libexec/qt6/moc /usr/bin/moc6; do
++        if [ -n "$candidate" ] && [ -x "$candidate" ] && "$candidate" -v 2>&1 | grep -q 'moc 6'; then
++            printf '%s\n' "$candidate"
++            return 0
++        fi
++    done
++    return 1
++}
++
++find_qt_plugins() {
++    local dir=""
++    if command -v qmake6 >/dev/null 2>&1; then
++        dir="$(qmake6 -query QT_INSTALL_PLUGINS 2>/dev/null || true)"
++    fi
++    if [ -z "$dir" ] && command -v qtpaths6 >/dev/null 2>&1; then
++        dir="$(qtpaths6 --query QT_INSTALL_PLUGINS 2>/dev/null || true)"
++    fi
++    printf '%s\n' "$dir"
++}
++
++moc="${QT6_MOC:-$(find_moc || true)}"
++if [ -z "$moc" ] || [ ! -x "$moc" ]; then
++    echo "Qt6 moc not found (install qt6-base-dev / qt6-base / qt6-qtbase-devel or set QT6_MOC)" >&2
 +    exit 1
 +fi
 +
-+incs=(
-+    -I/usr/include
-+    -I/usr/include/kwin
-+    -I/usr/include/KF6/KConfigCore
-+    -I/usr/include/KF6/KConfig
-+    -I/usr/include/KF6/KCoreAddons
-+    -I/usr/include/KF6/KWindowSystem
-+)
++incs=()
 +while IFS= read -r token; do
 +    [ -n "$token" ] && incs+=("$token")
 +done < <(pkg-config --cflags-only-I Qt6Core Qt6DBus Qt6Gui Qt6Widgets Qt6Quick wayland-server epoxy | tr ' ' '\n')
++for extra_mod in libdrm xkbcommon egl gbm; do
++    if pkg-config --exists "$extra_mod" 2>/dev/null; then
++        while IFS= read -r token; do
++            [ -n "$token" ] && incs+=("$token")
++        done < <(pkg-config --cflags-only-I "$extra_mod" | tr ' ' '\n')
++    fi
++done
++for dir in /usr/include /usr/local/include /usr/include/kwin /usr/local/include/kwin \
++    /usr/include/KF6/KConfigCore /usr/include/KF6/KConfig /usr/include/KF6/KCoreAddons /usr/include/KF6/KWindowSystem \
++    /usr/local/include/KF6/KConfigCore /usr/local/include/KF6/KConfig /usr/local/include/KF6/KCoreAddons /usr/local/include/KF6/KWindowSystem; do
++    [ -d "$dir" ] && incs+=("-I$dir")
++done
 +
-+# KWin 6 headers require C++23.
 +cp "$here/kwin_target_helper.cpp" "$out/kwin_target_helper.cpp"
 +cp "$here/kwin_target_helper.json" "$out/kwin_target_helper.json"
 +"$moc" "${incs[@]}" "$out/kwin_target_helper.cpp" -o "$out/kwin_target_helper.moc"
@@ -1754,14 +1794,22 @@ index 0000000..ff0cbbf
 +    -lkwin -lQt6DBus -lQt6Quick -lQt6Widgets -lQt6Gui -lQt6Core \
 +    -lKF6CoreAddons -lKF6ConfigCore -lKF6WindowSystem -lwayland-server -lepoxy
 +
++qt_plugins="$(find_qt_plugins)"
++if [ -n "${CUA_KWIN_HELPER_DIR:-}" ]; then
++    plugin_dir="$CUA_KWIN_HELPER_DIR"
++elif [ -n "$qt_plugins" ] && [ "${qt_plugins#/usr}" != "$qt_plugins" ]; then
++    plugin_dir="$HOME/.local${qt_plugins#/usr}/kwin/effects/plugins"
++else
++    plugin_dir="$HOME/.local/lib/qt6/plugins/kwin/effects/plugins"
++fi
 +mkdir -p "$plugin_dir"
 +install -m 755 "$out/${plugin_name}.so" "$plugin_dir/${plugin_name}.so"
 +echo "Installed $plugin_dir/${plugin_name}.so"
-+if [ "${CUA_KWIN_HELPER_NO_SWITCH:-0}" != "1" ] && command -v cua-driver >/dev/null 2>&1; then
++if [ -z "${CUA_KWIN_HELPER_DIR:-}" ] && [ "${CUA_KWIN_HELPER_NO_SWITCH:-0}" != "1" ] && command -v cua-driver >/dev/null 2>&1; then
 +    cua-driver kwin-capture on
 +fi
 diff --git a/libs/cua-driver/kwin-target-helper/install.sh b/libs/cua-driver/kwin-target-helper/install.sh
-index 38d4b55..ffe4340 100755
+index 38d4b55bdf741eb9ba54e9e5138561534c7974cc..ffe434057fa7da3380a695f2eba1559cb3ea0d06 100755
 --- a/libs/cua-driver/kwin-target-helper/install.sh
 +++ b/libs/cua-driver/kwin-target-helper/install.sh
 @@ -8,7 +8,7 @@
@@ -1790,7 +1838,7 @@ index 38d4b55..ffe4340 100755
    exit
  fi
 diff --git a/libs/cua-driver/kwin-target-helper/kwin_target_helper.cpp b/libs/cua-driver/kwin-target-helper/kwin_target_helper.cpp
-index 24cb5d7..f9648eb 100644
+index 24cb5d77277ecba37ebc229986301683d88cb4ea..f9648eba4b30fef03eeca7187a37daa2e6e7ff5f 100644
 --- a/libs/cua-driver/kwin-target-helper/kwin_target_helper.cpp
 +++ b/libs/cua-driver/kwin-target-helper/kwin_target_helper.cpp
 @@ -11,17 +11,63 @@
@@ -3796,7 +3844,7 @@ index 24cb5d7..f9648eb 100644
          auto bus = QDBusConnection::sessionBus();
          bus.unregisterObject(QString::fromLatin1(kPath));
 diff --git a/libs/cua-driver/kwin-target-helper/kwin_target_helper.json b/libs/cua-driver/kwin-target-helper/kwin_target_helper.json
-index a4d765b..8fd6970 100644
+index a4d765b5d46278b77379e1e5433a2ed8c12f0b57..8fd6970db8c62f17aeaef626e3164456aec4c9fb 100644
 --- a/libs/cua-driver/kwin-target-helper/kwin_target_helper.json
 +++ b/libs/cua-driver/kwin-target-helper/kwin_target_helper.json
 @@ -1,7 +1,7 @@
@@ -3809,7 +3857,7 @@ index a4d765b..8fd6970 100644
      "EnabledByDefault": false
    },
 diff --git a/libs/cua-driver/kwin-target-helper/tests/driver_test.py b/libs/cua-driver/kwin-target-helper/tests/driver_test.py
-index 5811036..f96cfda 100644
+index 5811036d651cdce8bfd201eeedc26ead699571d0..f96cfda8b7409e722f39ce3a8ecf711669042211 100644
 --- a/libs/cua-driver/kwin-target-helper/tests/driver_test.py
 +++ b/libs/cua-driver/kwin-target-helper/tests/driver_test.py
 @@ -195,7 +195,7 @@ check(
@@ -3844,7 +3892,7 @@ index 5811036..f96cfda 100644
  time.sleep(0.5)
  activate("B")
 diff --git a/libs/cua-driver/kwin-target-helper/tests/gate_test.py b/libs/cua-driver/kwin-target-helper/tests/gate_test.py
-index d147e89..3f01d87 100644
+index d147e899142f73f42c290ba843552d668db00de4..3f01d87d4c75a9d644c3896dfff1c268f62ca3d3 100644
 --- a/libs/cua-driver/kwin-target-helper/tests/gate_test.py
 +++ b/libs/cua-driver/kwin-target-helper/tests/gate_test.py
 @@ -161,6 +161,7 @@ def centre(title):
@@ -3970,7 +4018,7 @@ index d147e89..3f01d87 100644
  fresh()
  a = arm("A")
 diff --git a/libs/cua-driver/kwin-target-helper/tests/session.sh b/libs/cua-driver/kwin-target-helper/tests/session.sh
-index bb4c2ab..cfd30d5 100755
+index bb4c2ab73bb6e8825133a7bd58015da95223e1a2..cfd30d516989d779edbe68dc7b817cc0ded4cc38 100755
 --- a/libs/cua-driver/kwin-target-helper/tests/session.sh
 +++ b/libs/cua-driver/kwin-target-helper/tests/session.sh
 @@ -65,11 +65,11 @@ if [ -x "$driver" ]; then
@@ -4003,7 +4051,7 @@ index bb4c2ab..cfd30d5 100755
    fi
  fi
 diff --git a/libs/cua-driver/rust/Cargo.lock b/libs/cua-driver/rust/Cargo.lock
-index 40089fe..29754f2 100644
+index 40089fe94de523522a5cb2f57e00edbbd6116934..29754f29db1d2153f0aa8646ffaaa758143721a8 100644
 --- a/libs/cua-driver/rust/Cargo.lock
 +++ b/libs/cua-driver/rust/Cargo.lock
 @@ -1208,7 +1208,7 @@ dependencies = [
@@ -4141,7 +4189,7 @@ index 40089fe..29754f2 100644
   "anyhow",
   "async-trait",
 diff --git a/libs/cua-driver/rust/Cargo.toml b/libs/cua-driver/rust/Cargo.toml
-index 69bc97a..079ca1f 100644
+index 69bc97aa0394cc640004efcf566b2723668cfc8a..079ca1f6c588c65f5bfcec957bc70632c3c01844 100644
 --- a/libs/cua-driver/rust/Cargo.toml
 +++ b/libs/cua-driver/rust/Cargo.toml
 @@ -19,7 +19,7 @@ members = [
@@ -4155,7 +4203,7 @@ index 69bc97a..079ca1f 100644
  license = "MIT"
 diff --git a/libs/cua-driver/rust/Skills/cua-driver/DECISION.md b/libs/cua-driver/rust/Skills/cua-driver/DECISION.md
 new file mode 100644
-index 0000000..dd7da67
+index 0000000000000000000000000000000000000000..dd7da67d68f88520178ceae1b4c66491c960a235
 --- /dev/null
 +++ b/libs/cua-driver/rust/Skills/cua-driver/DECISION.md
 @@ -0,0 +1,533 @@
@@ -4693,7 +4741,7 @@ index 0000000..dd7da67
 +return {session, route: r.route, attempted: r.attempted};
 +```
 diff --git a/libs/cua-driver/rust/Skills/cua-driver/LINUX.md b/libs/cua-driver/rust/Skills/cua-driver/LINUX.md
-index 604901a..5df2e25 100644
+index 604901a3818cb4901a2a66b4ecf8eacaeda96e81..5df2e250cae975761e92d9e3dd34a8ee2d0a8b72 100644
 --- a/libs/cua-driver/rust/Skills/cua-driver/LINUX.md
 +++ b/libs/cua-driver/rust/Skills/cua-driver/LINUX.md
 @@ -110,7 +110,10 @@ session first, and refuses with `screenshot_context_missing` otherwise, so
@@ -4872,7 +4920,7 @@ index 604901a..5df2e25 100644
  
  See [WORKFLOW.md](WORKFLOW.md) for exact targeting and verification and `RECORDING.md` for session
 diff --git a/libs/cua-driver/rust/Skills/cua-driver/README.md b/libs/cua-driver/rust/Skills/cua-driver/README.md
-index ddde503..7fce813 100644
+index ddde5030633ac7ae72f93b2e726637417a65f527..7fce813b8290e76ab36ecc4d7a85be1aa3899a0f 100644
 --- a/libs/cua-driver/rust/Skills/cua-driver/README.md
 +++ b/libs/cua-driver/rust/Skills/cua-driver/README.md
 @@ -64,6 +64,9 @@ Use `--all-platforms` when the agent assists users across operating systems.
@@ -4886,7 +4934,7 @@ index ddde503..7fce813 100644
    accessibility, input delivery, permissions, and refusal boundaries.
  - `BROWSER.md`: exact browser-window binding, explicit profile preparation,
 diff --git a/libs/cua-driver/rust/Skills/cua-driver/RUNTIME.md b/libs/cua-driver/rust/Skills/cua-driver/RUNTIME.md
-index 54b7ab1..480d719 100644
+index 54b7ab13ee15b96aa183b079fc39edd5ab9a0521..480d7197c3aa3e1810002c9c8a9bf0eb1182c254 100644
 --- a/libs/cua-driver/rust/Skills/cua-driver/RUNTIME.md
 +++ b/libs/cua-driver/rust/Skills/cua-driver/RUNTIME.md
 @@ -31,6 +31,77 @@ For missing software, use the installation instructions in [README.md](README.md
@@ -4986,7 +5034,7 @@ index 54b7ab1..480d719 100644
  
  ## Cleanup and evidence
 diff --git a/libs/cua-driver/rust/Skills/cua-driver/SKILL.md b/libs/cua-driver/rust/Skills/cua-driver/SKILL.md
-index fa2f0ae..b2cc57d 100644
+index fa2f0aefaebb90ae4b2f0f83cb7937d9623d7ae7..b2cc57d631f8b7da85cf32d57e36e3da373f5167 100644
 --- a/libs/cua-driver/rust/Skills/cua-driver/SKILL.md
 +++ b/libs/cua-driver/rust/Skills/cua-driver/SKILL.md
 @@ -38,9 +38,9 @@ Operate one exact target, observe it narrowly, act by element, and verify the us
@@ -5037,7 +5085,7 @@ index fa2f0ae..b2cc57d 100644
 -- `get_guide({topic})`: an MCP tool that returns the drag, browser, permissions, batching and menus sections of these files on demand, with no skill install or resource read. `overview` returns this file.
 +- `get_guide({topic})`: an MCP tool that returns the drag, browser, permissions, decision, batching and menus sections of these files on demand, with no skill install or resource read. `overview` returns this file.
 diff --git a/libs/cua-driver/rust/Skills/cua-driver/WORKFLOW.md b/libs/cua-driver/rust/Skills/cua-driver/WORKFLOW.md
-index 05d7a98..330426d 100644
+index 05d7a9872a6bf25d577167267c72954006f901bb..330426d90dc1b74212aa0b4104e95bd11d771c2f 100644
 --- a/libs/cua-driver/rust/Skills/cua-driver/WORKFLOW.md
 +++ b/libs/cua-driver/rust/Skills/cua-driver/WORKFLOW.md
 @@ -107,10 +107,10 @@ Use `run_script` when the flow needs logic between actions: a loop over rows, a
@@ -5075,14 +5123,14 @@ index 05d7a98..330426d 100644
  
  Never replay canceled, partial, or unknown actions automatically. An interrupted transport may have delivered input before losing its response. Report the interruption accurately and obtain fresh state before any further action.
 diff --git a/libs/cua-driver/rust/VERSION b/libs/cua-driver/rust/VERSION
-index fadc736..7e459f2 100644
+index fadc7363570977da056f473c73f0ea02e3720f86..7e459f27097ef36d197a7c1a4ae4b46399e28cee 100644
 --- a/libs/cua-driver/rust/VERSION
 +++ b/libs/cua-driver/rust/VERSION
 @@ -1 +1 @@
 -0.76.4
 +0.76.5-nightly.20261220.5
 diff --git a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs b/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
-index d211ed3..d44447e 100644
+index d211ed30de53e296f69700d4c83784300a4d728c..d44447ef768546b5292ac96365164fc15349effb 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-contract/src/inputs.rs
 @@ -591,7 +591,7 @@ pub struct GetDesktopStateInput {
@@ -5209,7 +5257,7 @@ index d211ed3..d44447e 100644
  
  impl ToolInput for HotkeyInput {
 diff --git a/libs/cua-driver/rust/crates/cua-driver-contract/src/lib.rs b/libs/cua-driver/rust/crates/cua-driver-contract/src/lib.rs
-index d240799..44a5f5c 100644
+index d2407991d6eb128b6013e5747e86b09abf3563aa..44a5f5c2e4c5827f7437b4256e1d3183963226b8 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-contract/src/lib.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-contract/src/lib.rs
 @@ -67,7 +67,8 @@ pub use outputs::{
@@ -5232,7 +5280,7 @@ index d240799..44a5f5c 100644
      "set_window_frame",
      "invoke_menu",
 diff --git a/libs/cua-driver/rust/crates/cua-driver-contract/src/outputs.rs b/libs/cua-driver/rust/crates/cua-driver-contract/src/outputs.rs
-index 84935a4..5af7b15 100644
+index 84935a492588de2abf52c1fd0017e4e58a58d69b..5af7b1531dbfb5af1ce43195079ecad2fdf91699 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-contract/src/outputs.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-contract/src/outputs.rs
 @@ -514,8 +514,8 @@ impl AgentOverlayCapture {
@@ -5341,7 +5389,7 @@ index 84935a4..5af7b15 100644
                  "summary"
              ]
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/Cargo.toml b/libs/cua-driver/rust/crates/cua-driver-core/Cargo.toml
-index 39c8ad2..23ae193 100644
+index 39c8ad2392fb2ec2a7b0c85197815fad57b4e159..23ae193f679dd0d95006723128581b60c1b815dc 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/Cargo.toml
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/Cargo.toml
 @@ -38,6 +38,9 @@ image = { workspace = true }
@@ -5355,7 +5403,7 @@ index 39c8ad2..23ae193 100644
  # Same versions platform-macos already depends on, to avoid duplicate
  # crate versions in the workspace graph. No TLS features: the endpoint
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/action_record.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/action_record.rs
-index 7c92fce..68b5bee 100644
+index 7c92fce1a7937379a0eb0fba26f6bc94bfa3c469..68b5bee9346cfe94fb103ba84b1527fcfa2e440f 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/action_record.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/action_record.rs
 @@ -98,6 +98,10 @@ pub enum ActionTransport {
@@ -5539,7 +5587,7 @@ index 7c92fce..68b5bee 100644
          Ok(self.0)
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/action_repeat.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/action_repeat.rs
 new file mode 100644
-index 0000000..101ce81
+index 0000000000000000000000000000000000000000..101ce811f1d37b2f21d6cb2c2296393d0fff4b7b
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/action_repeat.rs
 @@ -0,0 +1,551 @@
@@ -6095,7 +6143,7 @@ index 0000000..101ce81
 +    }
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/action_target.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/action_target.rs
-index 3d125ad..58de817 100644
+index 3d125adba45ba913ebeadad3044bdd19e9e028f6..58de817e2fe956362b3f52409b867a37da4d87f7 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/action_target.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/action_target.rs
 @@ -34,6 +34,27 @@ pub fn normalize_action_target(tool_name: &str, args: &mut Value) -> Result<(),
@@ -6178,7 +6226,7 @@ index 3d125ad..58de817 100644
          let mut args = json!({"pid": 7, "x": 100, "y": 200, "scope": "desktop"});
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/agent_runtime/gate.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/agent_runtime/gate.rs
 new file mode 100644
-index 0000000..18a877a
+index 0000000000000000000000000000000000000000..18a877a6bdf3e2b0933d76a0dda652912d217833
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/agent_runtime/gate.rs
 @@ -0,0 +1,1791 @@
@@ -7975,7 +8023,7 @@ index 0000000..18a877a
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/agent_runtime/mod.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/agent_runtime/mod.rs
 new file mode 100644
-index 0000000..26260d7
+index 0000000000000000000000000000000000000000..26260d7ede92a1b7e5967751b55258a483f4e38c
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/agent_runtime/mod.rs
 @@ -0,0 +1,34 @@
@@ -8015,7 +8063,7 @@ index 0000000..26260d7
 +};
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/agent_runtime/stream.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/agent_runtime/stream.rs
 new file mode 100644
-index 0000000..de20202
+index 0000000000000000000000000000000000000000..de202027cfc32be3d4e5579cabc2cfb5cac39521
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/agent_runtime/stream.rs
 @@ -0,0 +1,1113 @@
@@ -9134,7 +9182,7 @@ index 0000000..de20202
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/agent_runtime/tracker.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/agent_runtime/tracker.rs
 new file mode 100644
-index 0000000..e0178ef
+index 0000000000000000000000000000000000000000..e0178ef3121e686206724c74356058977ed5017c
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/agent_runtime/tracker.rs
 @@ -0,0 +1,3062 @@
@@ -12202,7 +12250,7 @@ index 0000000..e0178ef
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/agent_runtime/tracker_sidecar.py b/libs/cua-driver/rust/crates/cua-driver-core/src/agent_runtime/tracker_sidecar.py
 new file mode 100644
-index 0000000..99230f9
+index 0000000000000000000000000000000000000000..99230f9d8a91f4ac63a97f7a2754902b99e19778
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/agent_runtime/tracker_sidecar.py
 @@ -0,0 +1,1321 @@
@@ -13529,7 +13577,7 @@ index 0000000..99230f9
 +    main()
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/agent_tools.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/agent_tools.rs
 new file mode 100644
-index 0000000..264efaa
+index 0000000000000000000000000000000000000000..264efaa195fc4e5860d4e155648359485b4567e0
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/agent_tools.rs
 @@ -0,0 +1,3532 @@
@@ -17066,7 +17114,7 @@ index 0000000..264efaa
 +    }
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/authorization.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/authorization.rs
-index a18c736..fb1defc 100644
+index a18c7363311a9a1ed5165618c78fef168ca17c10..fb1defc8ecf043c4284e42faa0b035acabac445d 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/authorization.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/authorization.rs
 @@ -244,6 +244,11 @@ const PRIVATE_OBSERVATION_OPERATIONS: &[&str] = &[
@@ -17133,7 +17181,7 @@ index a18c736..fb1defc 100644
  
          // External/file side effects or generic compound action surfaces.
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/batch_tools.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/batch_tools.rs
-index a733174..b192663 100644
+index a733174b33979969d566a8fc01e5a972e69443ac..b192663f824f3f272da1c9df0d1509194cf85a3a 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/batch_tools.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/batch_tools.rs
 @@ -41,6 +41,8 @@ pub const BATCHABLE_TOOLS: &[&str] = &[
@@ -17146,7 +17194,7 @@ index a733174..b192663 100644
      "drag",
      "move_cursor",
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/batch_tools/tests.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/batch_tools/tests.rs
-index 60a1516..74f0d9e 100644
+index 60a15161efe00685a52f74379f3a4ef84a5afae2..74f0d9eac036f21e8d5644bf50f2f5a7540b5c5c 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/batch_tools/tests.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/batch_tools/tests.rs
 @@ -861,6 +861,7 @@ mod reliability_tests;
@@ -17158,7 +17206,7 @@ index 60a1516..74f0d9e 100644
          json!(0),
          json!(-12),
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/capture_scope.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/capture_scope.rs
-index be93d59..f616e20 100644
+index be93d59ea2339c77c195f902f2747b80154b6043..f616e20c04f281a55eba9d36c7459e64d3bd8978 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/capture_scope.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/capture_scope.rs
 @@ -162,6 +162,10 @@ fn tool_scope(tool_name: &str, args: &Value) -> ToolScope {
@@ -17173,7 +17221,7 @@ index be93d59..f616e20 100644
          let explicit_desktop = args.get("scope").and_then(Value::as_str) == Some("desktop");
          let has_window_target = args.get("pid").is_some()
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/daemon.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/daemon.rs
-index 319254a..74ffbc1 100644
+index 319254a4e25517463ee48618feee98b70539804b..74ffbc186f08c04752017a8549a7160353d500ac 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/daemon.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/daemon.rs
 @@ -89,6 +89,32 @@ pub struct DaemonRequest {
@@ -17211,7 +17259,7 @@ index 319254a..74ffbc1 100644
      pub ok: bool,
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/decision/client.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/client.rs
 new file mode 100644
-index 0000000..db898e2
+index 0000000000000000000000000000000000000000..db898e256c138330dca5eff767a8d640900ccc12
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/client.rs
 @@ -0,0 +1,1030 @@
@@ -18247,7 +18295,7 @@ index 0000000..db898e2
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/decision/config.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/config.rs
 new file mode 100644
-index 0000000..1ef6ba3
+index 0000000000000000000000000000000000000000..1ef6ba3ac4369db724c6e6f3c027cb8bb15b2e0a
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/config.rs
 @@ -0,0 +1,335 @@
@@ -18588,7 +18636,7 @@ index 0000000..1ef6ba3
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/decision/error.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/error.rs
 new file mode 100644
-index 0000000..8f2ea35
+index 0000000000000000000000000000000000000000..8f2ea35349856f0933f3d995b9980a71cae7e856
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/error.rs
 @@ -0,0 +1,251 @@
@@ -18845,7 +18893,7 @@ index 0000000..8f2ea35
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/decision/image.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/image.rs
 new file mode 100644
-index 0000000..06ad8e6
+index 0000000000000000000000000000000000000000..06ad8e651081cefd8b47e644a210e2c2e9a6b777
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/image.rs
 @@ -0,0 +1,1019 @@
@@ -19870,7 +19918,7 @@ index 0000000..06ad8e6
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/decision/key.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/key.rs
 new file mode 100644
-index 0000000..591c41c
+index 0000000000000000000000000000000000000000..591c41c0c957524a14b615ff4d3689971907c6bd
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/key.rs
 @@ -0,0 +1,142 @@
@@ -20018,7 +20066,7 @@ index 0000000..591c41c
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/decision/mod.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/mod.rs
 new file mode 100644
-index 0000000..2f2e802
+index 0000000000000000000000000000000000000000..2f2e80283104ab42333a07b62652cf3a50c3c0ce
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/mod.rs
 @@ -0,0 +1,430 @@
@@ -20454,7 +20502,7 @@ index 0000000..2f2e802
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/decision/request.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/request.rs
 new file mode 100644
-index 0000000..ecc151e
+index 0000000000000000000000000000000000000000..ecc151efda1bdb65ac341d21776ee55fb4c6a52e
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/request.rs
 @@ -0,0 +1,1892 @@
@@ -22352,7 +22400,7 @@ index 0000000..ecc151e
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/decision/response.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/response.rs
 new file mode 100644
-index 0000000..ac8e75f
+index 0000000000000000000000000000000000000000..ac8e75fc3565b47516aeaafe59cfbad8492b03b0
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/decision/response.rs
 @@ -0,0 +1,884 @@
@@ -23241,7 +23289,7 @@ index 0000000..ac8e75f
 +    }
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/desktop_capture_scale.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/desktop_capture_scale.rs
-index 3a019c3..307b9f9 100644
+index 3a019c39ff9b22b494f819f3e00fd9a86a2ff607..307b9f906daac2c2946097e9a8233d8e2c01dae9 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/desktop_capture_scale.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/desktop_capture_scale.rs
 @@ -16,11 +16,61 @@
@@ -23529,7 +23577,7 @@ index 3a019c3..307b9f9 100644
      fn a_full_size_capture_clears_the_cap() {
          let session = json!({"_session_id": "cap-test-c"});
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/element_frame.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/element_frame.rs
-index a84c24b..b177199 100644
+index a84c24b1dc23b8d2f5df977612aaf365a11a738b..b177199212b32b0f9d5b9faaece9fddeb7b59fb8 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/element_frame.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/element_frame.rs
 @@ -68,10 +68,10 @@ fn screenshot_frame(frame: &Value, (ox, oy): (f64, f64), scale: f64) -> Option<V
@@ -23548,7 +23596,7 @@ index a84c24b..b177199 100644
  }
  
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/guide.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/guide.rs
-index 2c5fcc5..b906027 100644
+index 2c5fcc529b216e164aa0d9edaa8b73fc2c5e2eb7..b9060275dabe5dd63eeb55e929b1d0d5d31b0644 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/guide.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/guide.rs
 @@ -139,6 +139,18 @@ const TOPICS: &[Topic] = &[
@@ -23610,7 +23658,7 @@ index 2c5fcc5..b906027 100644
              "type_text",
              "press_key",
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/lib.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/lib.rs
-index d612276..1c07669 100644
+index d6122767595135f2ec6b12d65f36eff7be583270..1c076693d3bc2f5420379f763d0386c67de82bcc 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/lib.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/lib.rs
 @@ -58,8 +58,11 @@ pub fn parent_liveness_stdin_enabled() -> bool {
@@ -23642,7 +23690,7 @@ index d612276..1c07669 100644
  pub mod recording_fast_forward;
  pub mod recording_loader;
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/mcp_result.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/mcp_result.rs
-index 3fdeaac..ab37e79 100644
+index 3fdeaac005e8f64f3abd37ba117e66d5aaf1a3b0..ab37e79ffac245c6c6b1a05daee682bcde06050e 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/mcp_result.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/mcp_result.rs
 @@ -36,23 +36,27 @@ use cua_driver_contract::{
@@ -23905,7 +23953,7 @@ index 3fdeaac..ab37e79 100644
  }
  
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/mcp_skills.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/mcp_skills.rs
-index 641e1be..98032ac 100644
+index 641e1be82f1f00cc6ca141fe01e55dc3940157f0..98032ac3a98fb9db53fec0d02a039784ca55e3ed 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/mcp_skills.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/mcp_skills.rs
 @@ -22,6 +22,10 @@ const FILES: &[(&str, &str)] = &[
@@ -23920,7 +23968,7 @@ index 641e1be..98032ac 100644
          "EMBEDDING.md",
          include_str!("../../../Skills/cua-driver/EMBEDDING.md"),
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/protocol.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/protocol.rs
-index 2c194d5..eeb3feb 100644
+index 2c194d5b1a536350e23bf90751a850282b958f0c..eeb3feb8e4b80697b813d8ab75575daea8352527 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/protocol.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/protocol.rs
 @@ -403,10 +403,10 @@ fn agent_instructions() -> String {
@@ -23949,7 +23997,7 @@ index 2c194d5..eeb3feb 100644
  
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/raw_capture.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/raw_capture.rs
 new file mode 100644
-index 0000000..475da0d
+index 0000000000000000000000000000000000000000..475da0d56f1fba7cd185f6e2bbff377f772e8862
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/raw_capture.rs
 @@ -0,0 +1,304 @@
@@ -24258,7 +24306,7 @@ index 0000000..475da0d
 +    }
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/recording.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/recording.rs
-index cc67aed..c9172ee 100644
+index cc67aed7100801a9b7ac620206f8a92a20e1c90f..c9172ee9b107650650f1d68a7bda204b2cf324b3 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/recording.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/recording.rs
 @@ -889,30 +889,35 @@ impl RecordingSession {
@@ -24307,7 +24355,7 @@ index cc67aed..c9172ee 100644
          // GetCursorPos / CGEventGetLocation poll) and the renderer
          // wants the data for smooth pan-between-clicks. When video is
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/recovery_hint.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/recovery_hint.rs
-index 63ff586..27b1f18 100644
+index 63ff586dc78a38511f644c0218221d79cdaee9a5..27b1f186c9cc2f858d043e6bc19e9931004d2dd2 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/recovery_hint.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/recovery_hint.rs
 @@ -506,6 +506,24 @@ static RULES: &[Rule] = &[
@@ -24345,7 +24393,7 @@ index 63ff586..27b1f18 100644
      "set_window_frame",
      "invoke_menu",
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool.rs
-index 939a506..63bb358 100644
+index 939a506885cd1f5a5d891e0d874148253b6908b6..63bb358417af519ae605ba5dff9f3ee8415ca84f 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool.rs
 @@ -25,7 +25,7 @@
@@ -25445,7 +25493,7 @@ index 939a506..63bb358 100644
          }
          Err(failure) => {
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/engine.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/engine.rs
-index 7704b4d..60a4e49 100644
+index 7704b4d86688d8b081c149a2b96eaa9cac9e5863..60a4e490d82bae49e671cc0736d60b31db7ad4b6 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/engine.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/engine.rs
 @@ -31,6 +31,7 @@ pub(crate) struct Limits {
@@ -25589,7 +25637,7 @@ index 7704b4d..60a4e49 100644
  fn host_call(
      op: &str,
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/prelude.js b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/prelude.js
-index 3a4426a..5954a28 100644
+index 3a4426ab0352ddeea08159879ef9f0170bca89f9..5954a28702e6545e0ff7e7a833c7f463f4514391 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/prelude.js
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/prelude.js
 @@ -6,9 +6,11 @@
@@ -25957,7 +26005,7 @@ index 3a4426a..5954a28 100644
    Object.freeze(cua);
    Object.defineProperty(globalThis, "cua", { value: cua, writable: false, configurable: false });
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/tests.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/tests.rs
-index e7a4a52..f780b2d 100644
+index e7a4a52ba5773e6c04c52d7e0c39105c67f98bff..f780b2d08a60bfe77d198bbbbc6aecf8f25c6d4e 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/tests.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/script_tool/tests.rs
 @@ -59,6 +59,66 @@ impl Tool for Fake {
@@ -26232,7 +26280,7 @@ index e7a4a52..f780b2d 100644
 +    assert_eq!(v["shifted"]["y"], 21.0);
 +}
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/session_manifest.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/session_manifest.rs
-index 999adcd..9321e20 100644
+index 999adcdb9b55ac822ffcf062613511193e5a59b7..9321e20014d7f1b1f4c73e8f225811df7577c06b 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/session_manifest.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/session_manifest.rs
 @@ -1169,9 +1169,14 @@ pub fn load_manifest(path: &Path) -> Result<SessionManifest, String> {
@@ -26251,7 +26299,7 @@ index 999adcd..9321e20 100644
                  "mouse_button_up",
                  "mouse_drag",
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/src/tool.rs b/libs/cua-driver/rust/crates/cua-driver-core/src/tool.rs
-index 760be90..7f69ae1 100644
+index 760be90b8681b0b8c9288fadec1d9c463e234bae..7f69ae1f456272311f3cb8e04eb0b4e41ba20abc 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/src/tool.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/src/tool.rs
 @@ -1024,6 +1024,7 @@ pub fn default_capabilities_for(tool_name: &str) -> Vec<String> {
@@ -26583,7 +26631,7 @@ index 760be90..7f69ae1 100644
          "screen.capture",
          "screen.capture.window",
 diff --git a/libs/cua-driver/rust/crates/cua-driver-core/tests/get_guide_tool.rs b/libs/cua-driver/rust/crates/cua-driver-core/tests/get_guide_tool.rs
-index 20eb178..32583f1 100644
+index 20eb178f5c941ec1cc62f23bd51d1cdbe931bdd2..32583f18b76b2ae2985cade7d630db140626d83a 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-core/tests/get_guide_tool.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-core/tests/get_guide_tool.rs
 @@ -69,7 +69,7 @@ fn get_guide_is_listed_as_a_read_only_tool_that_names_its_topics() {
@@ -26614,7 +26662,7 @@ index 20eb178..32583f1 100644
      }
      assert_eq!(
 diff --git a/libs/cua-driver/rust/crates/cua-driver-sdk/src/lib.rs b/libs/cua-driver/rust/crates/cua-driver-sdk/src/lib.rs
-index 7c3b157..87730cc 100644
+index 7c3b157cdbc86d15c26e3bd144c8ab8f813a8b6e..87730ccf6dea8237462368a9cf84ed6f3c2a10f6 100644
 --- a/libs/cua-driver/rust/crates/cua-driver-sdk/src/lib.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver-sdk/src/lib.rs
 @@ -1451,7 +1451,9 @@ impl CuaDriver {
@@ -26647,7 +26695,7 @@ index 7c3b157..87730cc 100644
              .await
              .unwrap();
 diff --git a/libs/cua-driver/rust/crates/cua-driver/src/cli.rs b/libs/cua-driver/rust/crates/cua-driver/src/cli.rs
-index b3dd385..aabcb59 100644
+index b3dd385f801fdfc33422d72bfc00c75401a18cc3..aabcb59a391fa8151232b44bd228ab9639d646c2 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/src/cli.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver/src/cli.rs
 @@ -47,6 +47,10 @@ pub enum Command {
@@ -27888,7 +27936,7 @@ index b3dd385..aabcb59 100644
      /// + args[] — so consumers can render the catalog uniformly without
      ///
 diff --git a/libs/cua-driver/rust/crates/cua-driver/src/main.rs b/libs/cua-driver/rust/crates/cua-driver/src/main.rs
-index ffdfc13..008336b 100644
+index ffdfc13704ebdfd95ed742d374feb61b49db965f..008336ba45e767b9d6d7c35c03213d4f932e342b 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/src/main.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver/src/main.rs
 @@ -149,6 +149,9 @@ fn maybe_wrap_finite_command() {
@@ -27920,7 +27968,7 @@ index ffdfc13..008336b 100644
          cli::Command::Serve {
              socket,
 diff --git a/libs/cua-driver/rust/crates/cua-driver/src/mcp_http.rs b/libs/cua-driver/rust/crates/cua-driver/src/mcp_http.rs
-index f15ac79..14e6eb1 100644
+index f15ac791f25cbac670f68488456b0d145133500c..14e6eb15cccfd348767694a8c1d777a5f72f44e5 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/src/mcp_http.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver/src/mcp_http.rs
 @@ -458,7 +458,7 @@ async fn read_http_request(
@@ -27933,7 +27981,7 @@ index f15ac79..14e6eb1 100644
      }
      let mut body = vec![0u8; content_length];
 diff --git a/libs/cua-driver/rust/crates/cua-driver/src/proxy.rs b/libs/cua-driver/rust/crates/cua-driver/src/proxy.rs
-index 161f19d..1d6b359 100644
+index 161f19dc7a5306af7a46428750c7844ef652d239..1d6b359f54f2b02f65cf08e3e387d05b6ae2c886 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/src/proxy.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver/src/proxy.rs
 @@ -595,7 +595,9 @@ fn fetch_tools_list_from_daemon(
@@ -28035,7 +28083,7 @@ index 161f19d..1d6b359 100644
  
      #[test]
 diff --git a/libs/cua-driver/rust/crates/cua-driver/src/release_source.rs b/libs/cua-driver/rust/crates/cua-driver/src/release_source.rs
-index f5a1e90..f732338 100644
+index f5a1e90ce5c54b4e77298b1a8ba67a9ba6021632..f732338acf9a535324f0726b0d6750301aa53490 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/src/release_source.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver/src/release_source.rs
 @@ -33,12 +33,15 @@ use std::time::Duration;
@@ -28068,7 +28116,7 @@ index f5a1e90..f732338 100644
                      "Set GITHUB_TOKEN or GH_TOKEN to use your own quota."
                  };
 diff --git a/libs/cua-driver/rust/crates/cua-driver/src/sdk_adapter.rs b/libs/cua-driver/rust/crates/cua-driver/src/sdk_adapter.rs
-index e82cdc7..88edf7f 100644
+index e82cdc7c1e122c3018e513048d40ce1d41159647..88edf7fc009231e7190e6a4d79c97d23250523b8 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/src/sdk_adapter.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver/src/sdk_adapter.rs
 @@ -266,6 +266,22 @@ impl SdkAdapter {
@@ -28141,7 +28189,7 @@ index e82cdc7..88edf7f 100644
          let mut sessions = self.public_sessions.lock().unwrap();
          let known = sessions.scopes.keys().cloned().collect::<Vec<_>>();
 diff --git a/libs/cua-driver/rust/crates/cua-driver/src/serve.rs b/libs/cua-driver/rust/crates/cua-driver/src/serve.rs
-index c3732b0..4ead08c 100644
+index c3732b0bedd9e52b42fc3f7fcbe2f46b3e389721..4ead08cafa287cbcf24a08e94e2e139575405f2d 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/src/serve.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver/src/serve.rs
 @@ -474,19 +474,28 @@ async fn invoke_daemon_tool(
@@ -28211,7 +28259,7 @@ index c3732b0..4ead08c 100644
                                      (serde_json::to_string(&resp).unwrap() + "\n").as_bytes()
                                  ).await;
 diff --git a/libs/cua-driver/rust/crates/cua-driver/src/skills.rs b/libs/cua-driver/rust/crates/cua-driver/src/skills.rs
-index e51189d..65af848 100644
+index e51189d72ad6d77204e6e7485d7859aaaef00aa7..65af84877b8f8ea3a47b356ad6510031415425a8 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/src/skills.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver/src/skills.rs
 @@ -95,6 +95,7 @@ const SKILL_FILES: &[&str] = &[
@@ -28234,7 +28282,7 @@ index e51189d..65af848 100644
              "stop with the driver's refusal instead of silently escalating",
          ] {
 diff --git a/libs/cua-driver/rust/crates/cua-driver/src/updater.rs b/libs/cua-driver/rust/crates/cua-driver/src/updater.rs
-index 7903420..c3f2b0b 100644
+index 790342078026339641fffbad652c6d5c467205b4..c3f2b0b9d41b2e900033bd0620cf66fc32b6a7b5 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/src/updater.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver/src/updater.rs
 @@ -164,9 +164,11 @@ fn pacman_owns_path(
@@ -28252,7 +28300,7 @@ index 7903420..c3f2b0b 100644
  /// The env var both scripts honour to pin the target release tag. Set to a
  /// bare version like `"0.2.18"` (no `cua-driver-rs-v` prefix). See
 diff --git a/libs/cua-driver/rust/crates/cua-driver/src/version_check.rs b/libs/cua-driver/rust/crates/cua-driver/src/version_check.rs
-index 7c70c5a..d031fe4 100644
+index 7c70c5a7079bce4ced7604a75a52816f3a15556a..d031fe4be64e7cae695fe8cb862d2b8e9b1fcb98 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/src/version_check.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver/src/version_check.rs
 @@ -181,11 +181,13 @@ pub(crate) fn capture_update_state(
@@ -28299,7 +28347,7 @@ index 7c70c5a..d031fe4 100644
          );
      }
 diff --git a/libs/cua-driver/rust/crates/cua-driver/tests/get_guide_mcp_test.rs b/libs/cua-driver/rust/crates/cua-driver/tests/get_guide_mcp_test.rs
-index e188c71..9edbdf5 100644
+index e188c71dfcfacfd27d2d29a5d482dfd77f6b1d7c..9edbdf542a6f6e32caba1f142681f6ca1fee7bf0 100644
 --- a/libs/cua-driver/rust/crates/cua-driver/tests/get_guide_mcp_test.rs
 +++ b/libs/cua-driver/rust/crates/cua-driver/tests/get_guide_mcp_test.rs
 @@ -8,7 +8,14 @@
@@ -28319,7 +28367,7 @@ index e188c71..9edbdf5 100644
  fn spawn() -> Option<RawDriver> {
      let mut driver = RawDriver::spawn()?;
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/atspi/mod.rs b/libs/cua-driver/rust/crates/platform-linux/src/atspi/mod.rs
-index 3cec987..7bae1f3 100644
+index 3cec987b7d9e89c44f3880169b8a168ee7bb4514..7bae1f3226e6ffe9979d944b7a7c2467d6c22e8e 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/atspi/mod.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/atspi/mod.rs
 @@ -303,7 +303,12 @@ pub fn walk_tree_bounded_within(
@@ -28366,7 +28414,7 @@ index 3cec987..7bae1f3 100644
          element_index: Some(0),
          role: "window".into(),
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/atspi/native.rs b/libs/cua-driver/rust/crates/platform-linux/src/atspi/native.rs
-index 7c586ee..8af84ce 100644
+index 7c586ee39dec9b67ebab293acc2375bb9c58db28..8af84ce9cb69f4fb726a3c9d3bb7e47539cca64e 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/atspi/native.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/atspi/native.rs
 @@ -8077,10 +8077,13 @@ fn native_wayland_origin_attested(pid: u32, xid: u64) -> bool {
@@ -28447,7 +28495,7 @@ index 7c586ee..8af84ce 100644
      // there only when its frame is that size: GTK 3 measures from its
      // client-side shadow, Chromium from its resize margins, and where the
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/lib.rs b/libs/cua-driver/rust/crates/platform-linux/src/lib.rs
-index 6e2c170..4236a4c 100644
+index 6e2c170c79cfa37c2be25562ef5e152c4af29705..4236a4c8594b61753325ea25412e11edc33f109b 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/lib.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/lib.rs
 @@ -75,6 +75,9 @@ mod snapshot_queries;
@@ -28461,7 +28509,7 @@ index 6e2c170..4236a4c 100644
  pub mod recording_hooks;
  
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/overlay.rs b/libs/cua-driver/rust/crates/platform-linux/src/overlay.rs
-index 287146a..a7412fb 100644
+index 287146a5afdf2faf023fe799d48dd9fbae62447e..a7412fbb13c5c6e53c86bbb9c8aededf130d27a5 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/overlay.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/overlay.rs
 @@ -438,6 +438,17 @@ fn try_send_command_for(key: CursorKey, cmd: OverlayCommand) -> bool {
@@ -28492,7 +28540,7 @@ index 287146a..a7412fb 100644
      #[cfg(target_os = "linux")]
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/raw_capture_provider.rs b/libs/cua-driver/rust/crates/platform-linux/src/raw_capture_provider.rs
 new file mode 100644
-index 0000000..b13a464
+index 0000000000000000000000000000000000000000..b13a46453867a5c0cc52d0242842631b3289d9a3
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/raw_capture_provider.rs
 @@ -0,0 +1,285 @@
@@ -28782,7 +28830,7 @@ index 0000000..b13a464
 +    cua_driver_core::raw_capture::install(Arc::new(LinuxRawCapture));
 +}
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/bring_to_front.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/bring_to_front.rs
-index d1d758b..8ecb353 100644
+index d1d758ba93d71b52fc00ad31c74f487b95d78937..8ecb353007204160007b99e0a0f2f16d646f4785 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/bring_to_front.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/bring_to_front.rs
 @@ -81,6 +81,7 @@ impl Tool for BringToFrontTool {
@@ -28820,7 +28868,7 @@ index d1d758b..8ecb353 100644
              Err(e) => ToolResult::error(format!("Task error: {e}")),
          }
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs
-index 8b97836..54beddf 100644
+index 8b9783636a6424955c4a8400459996943d92c401..54beddf78e5ab6cf1d00216f59f00a5ef8c5a8bd 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/click.rs
 @@ -305,6 +305,18 @@ fn coordinate_click_context(
@@ -29282,7 +29330,7 @@ index 8b97836..54beddf 100644
 +    }
 +}
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/double_click.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/double_click.rs
-index 3eeadfb..bbdabff 100644
+index 3eeadfb6bffcfe96775325809c4df2a2bf382e31..bbdabfffadf80978f1cb0bc5dd639b206f8f22aa 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/double_click.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/double_click.rs
 @@ -71,6 +71,22 @@ impl Tool for DoubleClickTool {
@@ -29317,7 +29365,7 @@ index 3eeadfb..bbdabff 100644
                          element_screen_center_and_rect(pid, &token, Some(xid))
                      })
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/drag.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/drag.rs
-index 10cf23b..097552c 100644
+index 10cf23b5a73fd789e730c739d15bfb79a14e2be0..097552c42d78d17ec91757db6d727db35a2faa74 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/drag.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/drag.rs
 @@ -18,7 +18,8 @@ use super::impl_::{
@@ -29594,7 +29642,7 @@ index 10cf23b..097552c 100644
          .await;
          if result.is_ok() {
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/get_accessibility_tree.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/get_accessibility_tree.rs
-index 58942f5..42ee8a5 100644
+index 58942f530e9af7abce6ef9a7ae98de3715fb8b76..42ee8a558b709aaee82e46bc82247f05dc83e63c 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/get_accessibility_tree.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/get_accessibility_tree.rs
 @@ -81,7 +81,7 @@ impl Tool for GetAccessibilityTreeTool {
@@ -29607,7 +29655,7 @@ index 58942f5..42ee8a5 100644
          }
  
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/get_desktop_state.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/get_desktop_state.rs
-index b660607..0c638c7 100644
+index b66060760cfff9de6be12fc1002711c42bf5960f..0c638c7ae2dbb7dd9cc8b05cf8f767016dcdc5ee 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/get_desktop_state.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/get_desktop_state.rs
 @@ -32,11 +32,17 @@ impl Tool for GetDesktopStateTool {
@@ -29833,7 +29881,7 @@ index b660607..0c638c7 100644
  }
  
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/get_window_state.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/get_window_state.rs
-index 6969887..407b582 100644
+index 6969887cd27be55454a3137df7cf784f28bee598..407b58238848225bb4df20a2b265a94cf0a20890 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/get_window_state.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/get_window_state.rs
 @@ -748,7 +748,12 @@ impl Tool for GetWindowStateTool {
@@ -30046,7 +30094,7 @@ index 6969887..407b582 100644
                  // Transient dialogs and popups of this pid that are open over
                  // the window, each with the call that targets it.
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/hotkey.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/hotkey.rs
-index 2719889..c61d56b 100644
+index 2719889c5afec5f9ae545f52793a485bec8ca5f5..c61d56ba30a4c01fe39f5254e22d48f6dc95dc90 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/hotkey.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/hotkey.rs
 @@ -16,7 +16,8 @@ use super::impl_::{
@@ -30201,7 +30249,7 @@ index 2719889..c61d56b 100644
                      .map(|()| KeyRoute::Synthetic);
                  }
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/impl_.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/impl_.rs
-index 4a1169c..e029dca 100644
+index 4a1169cfc6753a3e818401b4f05f81a3bc3f788e..e029dca8aaea0cb0c3efa0883d22783e0305cd13 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/impl_.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/impl_.rs
 @@ -37,6 +37,8 @@ use super::{
@@ -30670,7 +30718,7 @@ index 4a1169c..e029dca 100644
 +    }
 +}
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/invoke_menu.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/invoke_menu.rs
-index ace12e8..78410f5 100644
+index ace12e8e6613f3b6fbbf74b3752dd6d2acde6445..78410f5636c2fd39d03e571bf9bd55c282218d41 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/invoke_menu.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/invoke_menu.rs
 @@ -10,7 +10,7 @@ use cua_driver_core::{
@@ -30700,7 +30748,7 @@ index ace12e8..78410f5 100644
              let outcome = tokio::task::spawn_blocking(move || {
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/key_down.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/key_down.rs
 new file mode 100644
-index 0000000..42e3fe0
+index 0000000000000000000000000000000000000000..42e3fe00c80c5da2272597942f68dde4ae771729
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/key_down.rs
 @@ -0,0 +1,183 @@
@@ -30889,7 +30937,7 @@ index 0000000..42e3fe0
 +}
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/key_up.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/key_up.rs
 new file mode 100644
-index 0000000..eefef05
+index 0000000000000000000000000000000000000000..eefef0589091deccfa3bf159afd6474badb5be10
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/key_up.rs
 @@ -0,0 +1,180 @@
@@ -31074,7 +31122,7 @@ index 0000000..eefef05
 +    }
 +}
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/launch_app.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/launch_app.rs
-index 7658272..3a3ce9e 100644
+index 76582729fb0c9c5d7162a166d3806ab165482f8d..3a3ce9e71030c1240e4e2dff163225f65f1d3771 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/launch_app.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/launch_app.rs
 @@ -45,6 +45,19 @@ fn spawn_launch_command(cmd: &str, additional_arguments: &[String]) -> std::io::
@@ -31098,7 +31146,7 @@ index 7658272..3a3ce9e 100644
      let pid = child.id();
      reap_in_background(child);
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/mod.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/mod.rs
-index 944a9b8..d336d61 100644
+index 944a9b86e57e6ed73b2a15352bd86f880a056773..d336d6101bf9272f8c4cd5384b4b4d9b9ab42b39 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/mod.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/mod.rs
 @@ -40,6 +40,10 @@ mod impl_;
@@ -31113,7 +31161,7 @@ index 944a9b8..d336d61 100644
  #[cfg(target_os = "linux")]
  mod launch_app;
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs
-index 88e9991..4b48fe7 100644
+index 88e99917b75dcad051ece5cb43c87a34792f956f..4b48fe723e283247a201c1d55fdc326fee7a4daa 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/move_cursor.rs
 @@ -35,8 +35,24 @@ enum CursorControlScope {
@@ -31523,7 +31571,7 @@ index 88e9991..4b48fe7 100644
  
  #[cfg(test)]
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/parallel_mouse_drag.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/parallel_mouse_drag.rs
-index f6ce267..aba0531 100644
+index f6ce26740e5b4bbc15c47351f1703645c49bea4e..aba05311c788a66eeab41aa46601da1e3f6290e4 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/parallel_mouse_drag.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/parallel_mouse_drag.rs
 @@ -10,8 +10,8 @@ use serde_json::{json, Value};
@@ -31948,7 +31996,7 @@ index f6ce267..aba0531 100644
 +    }
 +}
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/press_key.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/press_key.rs
-index a512c50..4c006ae 100644
+index a512c507d46538f7bdbd0a19fcd201f13142b8b9..4c006ae179e09028867674e1ace333c06c1af4ed 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/press_key.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/press_key.rs
 @@ -17,7 +17,9 @@ use super::impl_::{
@@ -32137,7 +32185,7 @@ index a512c50..4c006ae 100644
              if resolved_element_index.is_none()
                  && mods.is_empty()
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/right_click.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/right_click.rs
-index df66ead..17271d3 100644
+index df66eadae69efbff7cb0aaecc3af431a1b403101..17271d382fb43ac168322e19cad2b01e352a49a1 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/right_click.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/right_click.rs
 @@ -70,6 +70,22 @@ impl Tool for RightClickTool {
@@ -32172,7 +32220,7 @@ index df66ead..17271d3 100644
                          element_screen_center_and_rect(pid, &token, Some(xid))
                      })
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/scroll.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/scroll.rs
-index 963701b..ecee6ec 100644
+index 963701b5a82136d410b96f3a7cf42f7311db216b..ecee6eca011c1e4d6b42c3934e5ee77fd9a948fe 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/scroll.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/scroll.rs
 @@ -19,7 +19,8 @@ use super::impl_::{
@@ -32292,7 +32340,7 @@ index 963701b..ecee6ec 100644
                  spawn_blocking_bounded("scroll", foreground_budget(ticks as usize), move || {
                      crate::interaction::with_target_foreground(
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/set_window_frame.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/set_window_frame.rs
-index a99c34f..d048049 100644
+index a99c34fab8d93907d3f9d569bf29f99df84943b3..d0480498fb4f3a6f8eb05602dfd594f632f336f9 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/set_window_frame.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/set_window_frame.rs
 @@ -8,6 +8,8 @@ use cua_driver_core::{
@@ -32321,7 +32369,7 @@ index a99c34f..d048049 100644
              let before = crate::x11::list_windows(Some(pid))
                  .into_iter()
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs
-index 94e5ca5..c59f5e0 100644
+index 94e5ca54987eb4740ea97df0d94bb94461219568..c59f5e0324923b5d8cca6a2da344eaa1c3e00143 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/type_text.rs
 @@ -19,12 +19,13 @@ use super::impl_::{
@@ -32519,7 +32567,7 @@ index 94e5ca5..c59f5e0 100644
                      )
                  },
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/tools/zoom.rs b/libs/cua-driver/rust/crates/platform-linux/src/tools/zoom.rs
-index 5b8ca09..b90de5b 100644
+index 5b8ca09a67995d38c76cf4617b839d2ba809ecba..b90de5b2a2930209b5ff2849463acb42f4d947df 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/tools/zoom.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/tools/zoom.rs
 @@ -98,11 +98,20 @@ impl Tool for ZoomTool {
@@ -32549,7 +32597,7 @@ index 5b8ca09..b90de5b 100644
          })
          .await;
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_capture.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_capture.rs
-index 4f0cbd4..8ced46b 100644
+index 4f0cbd4c422630e5296b219fff595fe101cd95e0..8ced46bf9748996593f28c93804589a74e0e6ba5 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_capture.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_capture.rs
 @@ -20,6 +20,7 @@ use wayland_protocols_plasma::plasma_window_management::client::org_kde_plasma_s
@@ -33005,7 +33053,7 @@ index 4f0cbd4..8ced46b 100644
      fn the_owner_comes_from_the_protocol_when_getwindowinfo_has_no_pid() {
          // KWin 6.6 answers getWindowInfo without a pid field.
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_helper.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_helper.rs
-index 5e6a23b..f1f8410 100644
+index 5e6a23bc5777cb7ac87b42481e52b719997bba9e..f1f8410d9177c82419a9051f7feb1f539e52024f 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_helper.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_helper.rs
 @@ -16,10 +16,11 @@
@@ -34439,7 +34487,7 @@ index 5e6a23b..f1f8410 100644
  }
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_input.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_input.rs
 new file mode 100644
-index 0000000..828640a
+index 0000000000000000000000000000000000000000..828640affadd5c306ffdc2182dc6000ff8f34769
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/kwin_input.rs
 @@ -0,0 +1,1010 @@
@@ -35454,7 +35502,7 @@ index 0000000..828640a
 +    }
 +}
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/libei.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/libei.rs
-index f2c945f..1753163 100644
+index f2c945f482129c40caa533f6d1344da3d3028141..175316392ffeff6baff25365c3eac700fb641e98 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/wayland/libei.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/libei.rs
 @@ -143,10 +143,12 @@ enum Cmd {
@@ -35990,7 +36038,7 @@ index f2c945f..1753163 100644
  
          // A held Shift would turn digits into symbols too, so nothing goes out.
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/logical_layout.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/logical_layout.rs
-index 91fb2fd..c1dc757 100644
+index 91fb2fdc6c5934ff66950011f67bf520f2562dac..c1dc757c5703fd16087d2f4c64983ddfbbfe749a 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/wayland/logical_layout.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/logical_layout.rs
 @@ -321,6 +321,9 @@ impl DistortedCapture {
@@ -36067,7 +36115,7 @@ index 91fb2fd..c1dc757 100644
  
  const UNASKED: &str =
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs
-index 0e9a3ab..44739bc 100644
+index 0e9a3abac9441453e4b2db7240db7b7c18a27695..44739bc9a31da163328ed9c2108ad58e09ea61ac 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/mod.rs
 @@ -27,6 +27,7 @@ pub mod kwin_access;
@@ -36348,7 +36396,7 @@ index 0e9a3ab..44739bc 100644
          }
  
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/overlay.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/overlay.rs
-index 074dcc4..15ac5a2 100644
+index 074dcc4fa96dede43b8f9c81856f32404db862d2..15ac5a293460ff54f9146cb72e89a82fd26ad6bf 100644
 --- a/libs/cua-driver/rust/crates/platform-linux/src/wayland/overlay.rs
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/overlay.rs
 @@ -129,6 +129,10 @@ fn tx() -> Option<&'static Sender<WlOverlayCmd>> {
@@ -36794,7 +36842,7 @@ index 074dcc4..15ac5a2 100644
  #[cfg(test)]
 diff --git a/libs/cua-driver/rust/crates/platform-linux/src/wayland/window_border.rs b/libs/cua-driver/rust/crates/platform-linux/src/wayland/window_border.rs
 new file mode 100644
-index 0000000..cfbd801
+index 0000000000000000000000000000000000000000..cfbd80181a85fe0212f4b93b92988743d41c2fa9
 --- /dev/null
 +++ b/libs/cua-driver/rust/crates/platform-linux/src/wayland/window_border.rs
 @@ -0,0 +1,80 @@

@@ -51,7 +51,11 @@ cua-driver call decide '{"session":"run-1","present":"Is a confirmation dialog o
   for those paths. `stream_actions`, non-vision `auto_click` routes, file/data
   decision images, and text-only decisions are portable.
 - **Decision API key** is read at runtime only from KDE KWallet with fixed
-  program/args `kwallet-query kdewallet -r opencode-key-computer-use`. It is
+  program/args `kwallet-query kdewallet -r opencode-key-computer-use` (install
+  your distro's KWallet CLI package providing `kwallet-query`, unlock the
+  wallet, and store the entry; for example
+  `read -rsp 'key: ' k; echo; printf '%s' "$k" | kwallet-query -w opencode-key-computer-use kdewallet; unset k`).
+  It is
   never accepted from tool arguments, `~/.cua-driver/config.json`, environment
   variables, or logs; there is no key config option. On hosts without KDE
   KWallet, `decide` fails closed with `decision_key_unavailable`.

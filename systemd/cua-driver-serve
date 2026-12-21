@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Start the Cua Driver daemon inside the active Plasma/KWin Wayland session.
+# Fails non-zero if no Wayland socket is live so systemd restarts it rather
+# than letting the daemon silently fall back to X11.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=/dev/null
+source "$here/cua-driver-env.sh"
+cua_driver_prepare_env
+exec "${HOME:?}/.local/bin/cua-driver" serve "$@"

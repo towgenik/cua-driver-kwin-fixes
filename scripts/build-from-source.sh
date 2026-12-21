@@ -5,8 +5,9 @@ set -euo pipefail
 
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC_DIR="${CUA_DRIVER_SRC_DIR:-$REPO_ROOT/src}"
-TAG="nightly-cua-driver-rs-v0.76.5-nightly.20261216.49717383645"
-PATCH="$REPO_ROOT/cua-driver-fixes.patch"
+TAG="${CUA_DRIVER_UPSTREAM_TAG:-nightly-cua-driver-rs-v0.76.5-nightly.20261216.49717383645}"
+PATCH="${CUA_DRIVER_PATCH_FILE:-$REPO_ROOT/cua-driver-fixes.patch}"
+case "$PATCH" in /*) ;; *) PATCH="$PWD/$PATCH" ;; esac
 TARGET_DIR="${CARGO_TARGET_DIR:-$REPO_ROOT/target}"
 JOBS="${CARGO_BUILD_JOBS:-4}"
 
@@ -47,8 +48,12 @@ echo "==> Building cua-driver (release, portal-input + portal-capture)"
 cargo build --release --locked -p cua-driver \
   --features portal-input,portal-capture -j "$JOBS"
 
+echo "==> Building cua-cursor-theme"
+cargo build --release --locked -p cursor-theme-cli -j "$JOBS"
+
 BIN="$TARGET_DIR/release/cua-driver"
 test -x "$BIN"
+test -x "$TARGET_DIR/release/cua-cursor-theme"
 "$BIN" --version
 "$BIN" manifest | python3 -c '
 import json, sys

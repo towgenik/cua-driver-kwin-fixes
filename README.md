@@ -2,7 +2,22 @@
 
 Local Linux/KWin fixes for [cua-driver](https://github.com/trycua/cua) (`0.76.5-nightly.20261216`, source tag `nightly-cua-driver-rs-v0.76.5-nightly.20261216.49717383645`, commit `65c84a97cd518173aab66e9f4b4189cd1a353f92`).
 
-This repository contains a single patch, helper scripts, and build/install tooling for running cua-driver on KDE Plasma 6 / KWin 6.8.4 native Wayland. It was developed and verified while fixing a broken Quiz Parampaa (`QP1.swf`, Ruffle 0.8.0) CUA run, but the fixes apply to cua-driver generally.
+This repository contains a single patch, helper scripts, and build/install tooling for running cua-driver on KDE Plasma 6 / KWin 6.6+ native Wayland (6.8+ verified). It was developed and verified while fixing a broken Quiz Parampaa (`QP1.swf`, Ruffle 0.8.0) CUA run, and also adds KWin background input/capture, action verification, runtime decisions, and local tracking.
+
+## Install on KDE Plasma 6
+
+Run this in a terminal inside your logged-in KDE Plasma 6 Wayland desktop (x86_64, KWin 6.6+; 6.8+ verified):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/towgenik/cua-driver-kwin-fixes/main/scripts/install.sh | bash
+```
+
+The installer checks the live session, downloads and verifies the release tarball, installs the driver into `~/.cua-driver` with the systemd user service and KDE portal desktop identity, builds/installs the matching KWin target helper against your installed KDE headers, installs the bundled skill pack, and optionally installs the local OpenCV TrackerNano runtime.
+
+- **Full human guide** (requirements, flags, the one-time KDE "Remote Control Requested" approval, verification, upgrade, uninstall, troubleshooting): [INSTALL.md](INSTALL.md)
+- **Install with an AI agent**: paste the short prompt from [INSTALL.md → Install with an AI agent](INSTALL.md#install-with-an-ai-agent); the agent follows [AGENT_INSTALL.md](AGENT_INSTALL.md).
+- **Upgrade**: `cua-driver update --apply` (or rerun the installer — it also refreshes the helper/wrappers after KWin changes).
+- **Contribute / build from source**: [CONTRIBUTING.md](CONTRIBUTING.md) (`make setup`, `make build`, `make test`, `make patch`, `make verify-patch`).
 
 ## Why
 
@@ -43,16 +58,25 @@ This repository contains a single patch, helper scripts, and build/install tooli
 ## Repository layout
 
 ```
-cua-driver-fixes.patch        # patch against the upstream tag (tracked files only)
-scripts/build-from-source.sh  # clone upstream sparse + apply patch + release build
-scripts/install.sh            # update/install from this repo's GitHub Releases
-scripts/make-release-asset.sh # build cua-driver-rs-<version>-linux-x86_64-binary.tar.gz + SHA256SUMS
-scripts/stage_release.sh      # copy built binary into ~/.cua-driver/packages and swap current
+INSTALL.md                    # human install / approval / verify / upgrade / uninstall / troubleshooting guide
+AGENT_INSTALL.md              # runbook for a coding agent installing for a user
+CONTRIBUTING.md               # dev setup, build, test, patch workflow, release checklist
+Makefile                      # convenience targets: setup, build, test, patch, verify-patch, release-asset, helper
+cua-driver-fixes.patch        # patch against the pinned upstream tag (tracked source of truth for upstream changes)
+scripts/install.sh            # full KDE install/update/uninstall script (release tarball + helper + service + tracker + skills)
+scripts/make-release-asset.sh # build the self-contained deterministic release tarball + SHA256SUMS
+scripts/build-from-source.sh  # clone upstream sparse + apply patch + release build (cua-driver + cua-cursor-theme)
+scripts/dev-setup.sh          # install Linux build prerequisites + Rust 1.97.1
+scripts/test.sh               # deterministic Rust test matrix + shell/python syntax checks
+scripts/update-patch.sh       # regenerate cua-driver-fixes.patch from src/ (temp index/objects)
+scripts/verify-patch.sh       # reverse/forward apply + byte/mode compare against pristine upstream
+scripts/stage_release.sh      # stage a locally built binary into ~/.cua-driver/packages + swap current
 scripts/uinput_key.py         # direct /dev/uinput virtual keyboard with explicit hold_ms
 scripts/ydotool_key.py        # ydotool wrapper with explicit hold_ms
 scripts/qt_keyprobe.py        # minimal PyQt6 key-event logger for verification
 scripts/transcode-proof.sh    # parallel keyframe-sampled proof transcoder with HUD timer/labels
-systemd/app-ai.cua.driver.service
+systemd/                      # user unit + daemon/MCP wrappers + environment.d config templates
+assets/tracker-models/        # official NanoTrackV2 ONNX weights + Apache-2.0 LICENSE/NOTICE
 docs/fix-report.md            # detailed verification report (initial fix round)
 docs/fix-report-fresh-run-2026-12-17.md  # verification report for fresh-run usability fixes
 docs/runtime-decision-layer.md # System One/Decisions, capture gate, tracker, streaming, auto_click, benchmarks & usage
@@ -61,12 +85,13 @@ docs/proof-video-workflow.md  # OBS stop hygiene, proof crop/timer/size workflow
 
 The local working checkout, build `target/`, private backups, raw research notes and upstream source clone are intentionally ignored via `.gitignore`.
 
-## Build
+## Build (contributors)
+
+The quickest route is `./scripts/dev-setup.sh` (or `make setup`; add `--with-helper` / `make setup HELPER=1` for the KWin/Qt/KF6 helper dev packages) followed by `./scripts/build-from-source.sh` (or `make build`). Full contributor workflow, test matrix, patch regeneration, and release checklist live in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Requirements: Rust toolchain pinned by the upstream checkout (`1.97.1`), `pkg-config`, PipeWire headers (`libpipewire-0.3`, `libspa-0.2`), `clang`/`libclang`, `cmake`, `gcc`, and `cargo`. On KDE, `ffmpeg` is needed at runtime for portal video recording.
 
 ```bash
-cd ~/src/cua-driver-kwin-fixes
 ./scripts/build-from-source.sh
 ```
 
@@ -81,72 +106,62 @@ Build features are important:
 - `--features portal-libei` alone enables platform-linux features but leaves `cua-driver`'s own manifest cfgs false;
 - do not use `--all-features` (the `review-trust-root` build guard panics in release).
 
-Verify the built binary:
+Verify the built binaries (`cua-cursor-theme` is built alongside `cua-driver`):
 
 ```bash
 ./target/release/cua-driver --version
 ./target/release/cua-driver manifest | python3 -m json.tool | grep -A4 features
 # expect portal_capture: true, portal_input: true, wayland_native: true
+test -x ./target/release/cua-cursor-theme && echo "cursor theme built"
 ```
 
-## Install on KDE Plasma 6 / KWin Wayland
+## Manual / developer install
+
+End users should use the one-command installer and [INSTALL.md](INSTALL.md). For a locally built binary from `src/` (or when developing the helper/docs):
 
 ```bash
 ./scripts/stage_release.sh ./target/release/cua-driver
 ```
 
-The stage script copies the binary plus `cua-cursor-theme`/`wayland-helper` from the current release into `~/.cua-driver/packages/releases/0.76.5-nightly.20261220.5-x86_64-unknown-linux-gnu/` and atomically repoints `~/.cua-driver/packages/current`.
+The stage script copies the binary into `~/.cua-driver/packages/releases/<version>-<target>/` (copying `cua-cursor-theme`/`wayland-helper` from the current release) and atomically repoints `~/.cua-driver/packages/current`. It requires an existing installation (`scripts/install.sh` for first-time setup) and refuses accidental downgrades. It does not install wrappers, the systemd unit, desktop entry, KWin helper, tracker, or skills; use `scripts/install.sh` (or `--local-asset` with a release tarball) for a complete setup.
 
-For daemon persistence and KDE portal token stability, use a systemd user unit named `app-ai.cua.driver.service` matching `~/.local/share/applications/ai.cua.driver.desktop` (`Name=Cua Driver`):
+Developer notes for the KDE integration:
 
-```bash
-mkdir -p ~/.config/systemd/user
-cp systemd/app-ai.cua.driver.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now app-ai.cua.driver.service
-```
+- The systemd user unit is `systemd/app-ai.cua.driver.service` (`ExecStart=%h/.local/bin/cua-driver-serve`), paired with the desktop entry `~/.local/share/applications/ai.cua.driver.desktop` (`Name=Cua Driver`). Together they give the daemon KDE portal app id `ai.cua.driver`, so the one-time **"Remote Control Requested — Allow Cua Driver to gain remote control privileges?"** approval survives restarts (`~/.config/cua-driver/libei-persistent.token`, mode 0600). Never launch `cua-driver serve` manually from a terminal for normal use — it gets the terminal's portal app id (for example `org.kde.konsole`) and will prompt again.
+- `systemd/cua-driver-serve` and `systemd/cua-driver-env.sh` are the session-aware wrappers that recover `WAYLAND_DISPLAY`/`DISPLAY`/`XAUTHORITY` from the running KWin.
+- Build/install the helper locally without root: `CUA_KWIN_HELPER_NO_SWITCH=1 src/libs/cua-driver/kwin-target-helper/build-local.sh` then `cua-driver kwin-capture on`; system-wide default is handled by `scripts/install.sh`. Rebuild after KWin/Qt upgrades and log out/in if KWin keeps the old plugin mapped.
+- The installer's `scripts/install.sh --uninstall [--purge]` removes integration and optionally user data; `make helper`/`make helper-test` cover helper development.
 
-The unit includes `KillMode=process` and `TimeoutStopSec=5` so restarting the daemon does not signal apps it launched. The desktop file should contain at least:
-
-```ini
-[Desktop Entry]
-Type=Application
-Name=Cua Driver
-Exec=/home/USER/.cua-driver/packages/current/cua-driver serve
-NoDisplay=true
-X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,org_kde_kwin_keystate
-X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
-```
-
-On the first input under a new portal `app_id`, KDE shows **"Remote Control Requested — Allow Cua Driver to gain remote control privileges?"**; tick "Allow the application to do this without asking next time" and choose Allow once. The restore token in `~/.config/cua-driver/libei-persistent.token` is then scoped to `ai.cua.driver` and survives future restarts of the same unit without a prompt. Starting the daemon from a terminal instead gives it `app_id=org.kde.konsole` and will not match that token.
-
-> The patched build reports its own release version (`0.76.5-nightly.20261220.5` in the latest release) and its `check-update` / `update --apply` paths point at `towgenik/cua-driver-kwin-fixes` rather than `trycua/cua`. See **Updating** below.
+> The patched build reports its own release version (`0.76.5-nightly.20261220.5` in the latest release) and its `check-update` / `update --apply` paths point at `towgenik/cua-driver-kwin-fixes` rather than `trycua/cua`. See **Updating** below and [INSTALL.md](INSTALL.md#upgrade).
 
 ## Updating
 
-`cua-driver check-update` and `cua-driver update --apply` are patched to update from this repository:
+Users can upgrade with `cua-driver update --apply` (or by rerunning the installer for a full refresh); see [INSTALL.md → Upgrade](INSTALL.md#upgrade). `cua-driver check-update` and `cua-driver update --apply` are patched to update from this repository:
 
-- **Release discovery:** `https://api.github.com/repos/towgenik/cua-driver-kwin-fixes/releases` (and the repo's releases.atom feed). Use the saved channel (`nightly` or `stable`); nightly tags follow `nightly-cua-driver-rs-v<X.Y.Z>-nightly.YYYYMMDD.N`, stable tags follow `cua-driver-rs-v<X.Y.Z>`.
-- **Installer:** `https://raw.githubusercontent.com/towgenik/cua-driver-kwin-fixes/main/scripts/install.sh` (fetched and piped to bash by `update --apply` with `CUA_DRIVER_RS_VERSION=<version>`).
-- **Release assets:** `cua-driver-rs-<version>-linux-x86_64-binary.tar.gz` containing `cua-driver`, `cua-cursor-theme`, and `wayland-helper/`, plus `SHA256SUMS`.
-- The custom installer verifies `SHA256SUMS`, stages into `~/.cua-driver/packages/releases/<version>-<target>/`, atomically swaps `~/.cua-driver/packages/current`, links `~/.local/bin/cua-driver`, and restarts an active `app-ai.cua.driver.service` (or `cua-driver.service`) user unit. `KillMode=process` keeps launched apps such as Ruffle alive across the restart.
+- **Release discovery:** `https://api.github.com/repos/towgenik/cua-driver-kwin-fixes/releases` (and the repo's releases.atom feed). Use the saved channel (`nightly` or `stable`); nightly tags follow `nightly-cua-driver-rs-v<X.Y.Z>-nightly.YYYYMMDD.N`, stable tags follow `cua-driver-rs-v<X.Y.Z>`. Fresh installs default to `nightly` (file `~/.cua-driver/release-channel`) because this fork currently publishes nightly releases.
+- **Installer:** `https://raw.githubusercontent.com/towgenik/cua-driver-kwin-fixes/main/scripts/install.sh` (fetched and piped to bash by `update --apply` with `CUA_DRIVER_RS_VERSION=<version>` and `CUA_DRIVER_INSTALL_CHANNEL=update_apply`).
+- **Release assets:** `cua-driver-rs-<version>-linux-x86_64-binary.tar.gz` containing `cua-driver`, `cua-cursor-theme`, `wayland-helper/`, `kwin-target-helper/` (sources), `skills/cua-driver/`, `tracker/models/` (official NanoTrackV2 + LICENSE/NOTICE), `systemd/`, `release.json`, plus `SHA256SUMS`.
+- The installer verifies `SHA256SUMS`, stages atomically into `~/.cua-driver/packages/releases/<version>-<target>/`, swaps `~/.cua-driver/packages/current`, links `~/.local/bin/cua-driver`, refreshes wrappers/unit/desktop/skills/tracker models, restarts an active `app-ai.cua.driver.service`, and reuses a matching KWin helper (source/KWin stamp) or builds/installs it against the installed headers. Remembered install choices (`--user-helper`, `--no-service`, `--no-skills`, `--no-tracker`) are persisted in `~/.cua-driver/install-options` and reused by `update --apply`. Under `update --apply` it never prompts; if helper build dependencies are missing or a system plugin write lacks administrator permission, it updates the driver/core and prints a note to rerun the installer. `KillMode=process` keeps launched apps such as Ruffle alive across restarts.
 
 ```bash
 cua-driver check-update --no-cache     # checks towgenik/cua-driver-kwin-fixes releases
 cua-driver update --apply              # downloads, verifies, installs, and restarts the unit
 ```
 
-To publish a new release of the custom driver:
+To publish a new release of the custom driver (full checklist in [CONTRIBUTING.md](CONTRIBUTING.md#versioning-and-releases-maintainers)):
 
 ```bash
-./scripts/build-from-source.sh
-./scripts/make-release-asset.sh ./target/release/cua-driver <version> /tmp/cua-release
-TAG="nightly-cua-driver-rs-v<version>"   # or cua-driver-rs-v<version> for stable
-gh release create "$TAG" /tmp/cua-release --repo towgenik/cua-driver-kwin-fixes \
-  --title "cua-driver <version> (KWin fixes)" --prerelease
+make build
+make release-asset
+VERSION="$(cat src/libs/cua-driver/rust/VERSION)"
+TAG="nightly-cua-driver-rs-v${VERSION}"
+gh release create "$TAG" target/release-asset/* \
+  --repo towgenik/cua-driver-kwin-fixes \
+  --title "cua-driver ${VERSION} (KWin fixes)" --prerelease
+# For a plain X.Y.Z stable build, use tag cua-driver-rs-v${VERSION} and omit --prerelease.
 ```
 
-The tag's version must be greater than the installed binary's `--version` for `check-update` to report an update.
+Push `main` before publishing; `update --apply` fetches the installer from `main`. The tag's version must be greater than the installed binary's `--version` for `check-update` to report an update. `make release-asset` cleans `target/release-asset` and builds a reproducible tarball (`SHA256SUMS` included).
 
 ## Usage examples
 

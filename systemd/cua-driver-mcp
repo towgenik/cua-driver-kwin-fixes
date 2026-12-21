@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# MCP launcher for Cua Driver on Plasma/KWin Wayland.
+# Prefers the running per-user daemon (app-ai.cua.driver.service) via --socket so
+# MCP tools use the approved portal token and native Wayland environment; falls
+# back to recovering the session env and owning a direct runtime.
+set -euo pipefail
+if [ "${1:-}" = "mcp" ]; then shift; fi
+driver="${CUA_DRIVER_RS_INSTALL_DIR:-$HOME/.local/bin}/cua-driver"
+for arg in "$@"; do
+  if [ "$arg" = "--socket" ]; then exec "$driver" mcp "$@"; fi
+done
+sock="${XDG_CACHE_HOME:-$HOME/.cache}/cua-driver/cua-driver.sock"
+if [ -S "$sock" ] && "$driver" status >/dev/null 2>&1; then
+  exec "$driver" mcp --socket "$sock" "$@"
+fi
+here="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=/dev/null
+source "$here/cua-driver-env.sh"
+cua_driver_prepare_env
+exec "$driver" mcp "$@"

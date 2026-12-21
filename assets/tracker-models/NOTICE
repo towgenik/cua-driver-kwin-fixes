@@ -1,0 +1,12 @@
+NanoTrackV2 ONNX weights — Apache License 2.0
+
+Files:
+  nanotrack_backbone_sim.onnx
+    SHA-256: 530bdd0cd00f19afab79a863e71ba71e3312395a5dc9151af675082bdaaa2fc4
+  nanotrack_head_sim.onnx
+    SHA-256: 0d8c0637be849f092cc7236cae02e55c8b9455ebe37ba50601d6115db4247cd9
+
+Source: https://github.com/HonglinChu/SiamTrackers/tree/8fe6791fecf13b95e6f19770af8963a9fc98759b/NanoTrack/models/nanotrackv2
+Upstream project: NanoTrack, Honglin Chu (https://github.com/HonglinChu/NanoTrack)
+License: Apache License 2.0 (see the bundled LICENSE file, copied unmodified from the pinned commit; repository source file NanoTrack-LICENSE)
+Modifications: none; model files are byte-identical to the pinned upstream files.
