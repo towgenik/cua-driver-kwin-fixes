@@ -32,8 +32,9 @@ cua-driver call decide '{"session":"run-1","present":"Is a confirmation dialog o
   `choice` question `answer`; `ask` alone → `noul` question `answer`.
 - `present` → `noul` question `present`.
 - Optional `region:{x,y,width,height}` restricts the automatic capture;
-  `text_only:true` or supplying `state` text without an image keeps a
-  text-only call. Full `questions` maps still work and may be combined with
+  `text_only:true`, or supplying `state` alone without a visual shorthand,
+  keeps a text-only call. A visual shorthand with explicit `state` still
+  auto-captures. Full `questions` maps still work and may be combined with
   shorthands (ids must not collide).
 - Why not a screenshot: `decide` returns ~hundreds of bytes of typed JSON and
   keeps the image inside the daemon (≈0.35–0.45 s, ≈7–10e-6 list cost for
@@ -234,8 +235,9 @@ Modes: `change` fires when changed fraction from baseline reaches `threshold`
 unchanged for `stable_ms` (with `require_change:true` requires a change first);
 `frame` returns one capture immediately (`reason:"single"`). Result fields:
 `fired`, `timed_out`, `reason` (`changed`/`changed_stable`/`stable`/`single`/`timeout`),
-`capture_id`, `baseline`/`current` descriptors (width/height/origin/timestamps/
-latency/diff), `changed_pixels`, `changed_fraction`, `mean_abs_diff`, `waited_ms`,
+`capture_id`, `baseline`/`current` descriptors (width/height/origin/timestamps
+including `captured_mono_ms` and `capture_us` completion stamps/latency/diff),
+`changed_pixels`, `changed_fraction`, `mean_abs_diff`, `waited_ms`,
 `polls`, `captures`, `capture_latency_ms_avg`, `ring_*`, and `image`
 `{requested,included,mime,width,height,capture_id,error}` when `include_image`
 is requested. On timeout with `include_image:true`, no PNG is attached and
@@ -249,11 +251,13 @@ target box, then `update`/`run` with the **same region origin and dimensions**;
 
 | Parameter | Default | Notes |
 | --- | --- | --- |
-| `action` | required | `init`, `update`, `predict`, `run`, `stop`, `status`, `ping`, `list` |
+| `action` | required | `init`, `reinit`, `update`, `predict`, `run`, `stop`, `status`, `ping`, `list` |
 | `tracker_id` | `"default"` | Session-scoped id; omitted `stop` stops this session's trackers |
 | `region` | full desktop | Must stay the same origin/dimensions between `init` and `update`/`run` |
 | `box` | — | Init box in region pixels `{x,y,width,height}` |
 | `box_normalized` | — | Init box fractions `{left,top,right,bottom}` in 0..1; use `decide` `source_box` (not padded `box`) |
+| `capture_id` | — | Optional session capture-gate ring id; `init`/`reinit` initializes from that exact frame and capture timestamp rather than a new capture. Rejects missing/cross-session/stale ids and region mismatches |
+| `max_capture_age_ms` | 5000 | Maximum age accepted for a supplied ring `capture_id` |
 | `latency_ms` | 80 when `click:true` or `action:"predict"`, else 0 | 0..2000 ms capture-to-dispatch lead |
 | `score_threshold` | `0.40` | 0..1 minimum settled confidence for click dispatch |
 | `click` | `false` | Dispatch a real desktop click at the lead-compensated center |
@@ -263,25 +267,32 @@ target box, then `update`/`run` with the **same region origin and dimensions**;
 | `max_frames` | `20000` | 1..20000 `run` frame cap |
 
 Actions/results:
-- `init` captures one raw frame, prepares the box (minimum 24 px patch,
-  clipped to frame), initializes the persistent sidecar, returns `state`,
-  `score` (0 until first update), `backend` (`nano`|`ncc_cv2`|`ncc_numpy`),
+- `init` (or `reinit`) prepares the box (minimum 24 px patch, clipped to
+  frame), initializes the persistent sidecar, returns `state`, `score` (0 until
+  first update), `backend` (`nano`|`ncc_cv2`|`ncc_numpy`),
   `center`/`box` in region coordinates, `center_desktop`/`box_desktop`,
-  `frame` metadata, `region`, and `lead`.
+  `frame` metadata, `region`, `lead`, `usable`, plus `capture_id`, capture
+  completion timestamps, and `last_sample_age_ms` (capture fields are null for
+  fresh captures; `last_sample_age_ms` is included on init/update/predict and
+  status responses). With `capture_id` the sidecar/motion history is stamped
+  at the frame's completion time, not at send time.
 - `update` captures one fresh frame and returns settled state plus
-  `lead.center_desktop`/`lead.box_desktop`. With `click:true` it dispatches
-  only when `state=="tracking"`, not `lost`, not `held`, `score >=
+  `lead.center_desktop`/`lead.box_desktop` and `usable`. With `click:true` it
+  dispatches only when `state=="tracking"`, not `lost`, not `held`, `score >=
   score_threshold`, no `requery_needed`, and the lead point is finite and inside
   the captured frame; otherwise `click_dispatched:false` with
   `dispatch_refused` (`requery_needed`, `lost`, `held_frame`, `low_score`,
-  `not_tracking`, `out_of_frame`, `no_point`, or `click_failed: ...`).
+  `not_tracking`, `out_of_frame`, `no_point`, or `click_failed: ...`). A
+  dispatched click with `effect:"suspected_noop"` or `observed_change:false`
+  is reported as `click_no_effect` / `action_no_observed_effect`, not success.
 - `run` loops capture + update until `duration_ms`/`max_frames`, clicks when
-  eligible, stops with status `clicked`, `duration_elapsed`,
-  `lost_requery_needed`, or `click_failed`, and returns `frames`, `clicks`,
-  `elapsed_ms`, `requery_needed`, and `last` state.
+  eligible, stops with status `clicked`, `click_no_effect`,
+  `duration_elapsed`, `lost_requery_needed`, or `click_failed`, and returns
+  `frames`, `clicks`, `elapsed_ms`, `requery_needed`, and `last` state.
 - `predict` returns velocity/acceleration lead (default 80 ms), with
-  region-origin desktop coordinates and frame metadata; it does not capture.
-  Without an initialized tracker it fails closed.
+  region-origin desktop coordinates, frame metadata, `usable` and current
+  `state`; `usable:false` for lost/held/requery/not-tracking states. It does
+  not capture. Without an initialized tracker it fails closed.
 - `ping` reports backend (`nano` when TrackerNano is ready, else
   `ncc_cv2`/`ncc_numpy`), Python version, cv2/numpy availability, and
   `model_ready`; `list` lists this session's tracker ids; `status` returns
@@ -299,9 +310,9 @@ Tracker behavior:
   referenced or used (known lost-target stale-score/crash bugs).
 - **Gating/recovery:** acceptance uses sidecar score thresholds, local
   template NCC, innovation vs kinematic prediction, and box-size gates. Blank
-  and frozen frames are detected before tracking: the sidecar coasts
-  (`state:"coasting"`, `held:true`, score 0) up to ~1 s (blank up to ~2 s),
-  then reports `state:"lost"`, `requery_needed:true`; local NCC re-acquisition
+  and frozen frames are detected before tracking: frozen frames coast with
+  `held:true` (score 0), blank frames coast for a shorter window, then the
+  sidecar reports `state:"lost"`, `requery_needed:true`; local NCC re-acquisition
   can recover within the window. On `requery_needed`, call `decide` for a fresh
   `box`/`source_box` and `track({action:"init",...})` (or reinit) rather than
   clicking a stale position.
@@ -356,7 +367,7 @@ model?, route?, dry_run?, timeout_ms?})` routes cheapest reliable path first:
    `source_box` and capture-origin metadata to compute the click point. The
    model defaults to a box-capable one (`jev-1.16`) even if the configured
    default is box-less. When the window is known, the click is sent as a
-   window-targeted desktop-frame click, so on KWin it uses the protocol-4
+   window-targeted desktop-frame click, so on KWin it uses the protocol-5
    helper's background pointer path instead of the user's real pointer.
 
 `route` is validated: `auto` (default), `accessibility`, `browser`, or `visual`.
@@ -498,6 +509,7 @@ await cua.track({
   action: "init",
   tracker_id: "scope",
   region: roi,
+  capture_id: shot.capture_id,
   box_normalized: hit.source_box,
 });
 return await cua.track({

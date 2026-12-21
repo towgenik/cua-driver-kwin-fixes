@@ -409,3 +409,145 @@ success. Working release: `0.76.5-nightly.20261220.1`.
   pinned cursor overlay buffer alpha bbox `None` (covered GIMP target). Restored
   `kwinrulesrc` byte-identical; final screenshot:
   `/tmp/opencode/rocket2-deselected.png`.
+
+## Benchmark-driven CUA-driver improvements (2026-12-21)
+
+### Objective
+
+Fix top blockers exposed by interactive Quiz Parampaa benchmark: KWin background
+hover/relative pointer (protocol 5), hover-accurate capture/exposure, helper
+discovery latency, action verification/repeat guard, moving-target tracker
+plumbing, and CLI session ergonomics.
+
+### Active implementation scope
+
+- KWin helper p5: `hover`/`relative` SendBatch ops, `has_relative_pointer` on
+  OpenStream, `GetWindowExposureRect(uuid)` for live visible capture; p4→p5
+  migration; plugin/build/install p5.
+- Rust KWin adapter: cached trusted helper discovery (remove ~20 gdbus per
+  click), held hover stream + release hooks, `move_cursor` KWin background
+  hover (`path:kwin_target`, `hover_delivered:true`), relative pointer API.
+- CLI: `--session` propagation, auto-snapshot retry for
+  `screenshot_context_missing`, skip telemetry wrapper when disabled.
+- Tracker/decide: `track init` with exact ring `capture_id` and capture
+  timestamps; predictive/usable metadata; click-no-effect propagation; ring
+  completion timestamps.
+- Action verification: observed_change:true no longer clears repeat guard;
+  KWin wording states generic activity does not prove causation.
+
+### Subagents (implementation in progress)
+
+| Task | Session | Status |
+| --- | --- | --- |
+| KWin helper protocol 5 C++ | ses_d6a228c2bffelrNfrV8wYgQdsj | done: p5 built/installed |
+| KWin Rust protocol5/hover adapter | ses_d6a228c1cffdaaTwflQKWx4qg7 | done: p5 adapter, held hover, trust cache, capture live path |
+| CLI session ergonomics | ses_d6a228c19ffeb3QyMIH0zA78t3 | done: --session, auto-snapshot native, telemetry skip |
+| Tracker capture plumbing | ses_d6a228c17ffeuT50fJml81NaPd | done: track capture_id/timestamps/click-no-effect |
+| Action repeat/verification wording | ses_d6a228c15ffeguzAEqAZDqLGLr | done: wording/shared mapper |
+
+Adversarial QA sessions completed:
+- KWin protocol5/capture QA ses_d6a03489fffev7X81ryAjuxnyR
+- Tracker/CLI/repeat QA ses_d6a034898ffegg8WSoNg2fmrYj
+- Docs/contracts QA ses_d6a034897ffeKjrKP7nTHjFxuc
+
+Audit sessions completed:
+- KWin hover design ses_d6a31a798ffeoERRwp1jNF1ANS
+- Hover capture mismatch ses_d6a31a78affdfm754dXR6wjzng
+- Action verification/latency ses_d6a31a789ffeSNFvQPEtVlI7MS
+- Jev/tracker pipeline ses_d6a31a786ffePHNPDT2pPTZrOY
+- Contracts/tests/versioning ses_d6a31a784ffebRa6K8JfZ24YPL
+- CLI ergonomics ses_d6a31a776ffemDxJFRbNx1jK16
+
+### Key audit findings
+
+- KWin coordinate click spawned 20 gdbus processes (5 probes × 4 resolutions);
+  drag 15. Cache/direct persistent D-Bus needed.
+- Window-scoped move_cursor only moved overlay; helper protocol 3 had motion
+  op but no hover/held-stream semantics. KWin helper p5 reuses OpenStream +
+  SendBatch, adds hover/relative, has_relative_pointer, full-window exposure.
+- get_window_state uses isolated CaptureWindow (no prePaint/popups/effects);
+  hover-only Ruffle content requires live CaptureArea when target fully
+  exposed; fallback CaptureWindow for covered/unsafe cases.
+- Remote jev ~0.4–1s/call; high-FPS layer is local tracker. track init needs
+  capture_id/timestamp from exact frame; sidecar history seeding remains.
+- session CLI `--session` was ignored on normal calls; anonymous sessions
+  ended before next process so snapshots vanished.
+
+### QA fixes applied (2026-12-21)
+
+- Session/runtime cleanup now calls `kwin_input::release_hover()`.
+- `track`/`auto_click` nested desktop clicks run in
+  `desktop_capture_scale::without_native_mapping` so a prior capped
+  `get_desktop_state` cannot rescale native frame coordinates.
+- CLI auto-snapshot requests `max_image_dimension:0` so retried caller pixels
+  stay in native window coordinates; tests updated.
+- Action repeat reverted to treating `observed_change:true` / `confirmed` as
+  delivered for guard clearing (otherwise repeated repainting keys/clicks were
+  refused); fingerprint now includes `target`, `coordinate_frame`, `path`,
+  `hold_ms`, `key_events`, `wait_for_cursor`.
+- `capture_visible` gated by `kwin_access::allowed()` + `knows_window`, checks
+  returned CaptureArea dimensions, and helper `call_once` now timeout-bounded.
+- Trust cache generation counter prevents stale concurrent writes; zoom keeps
+  strict PID validation and passes PID to fallback capture.
+- `move_cursor` window-target + `coordinate_frame:"desktop"` now translates to
+  window-local and stays on background window hover instead of moving the real
+  pointer.
+- Docs updated for KWin protocol5/hover/capture/caching/CLI/track/repeat
+  semantics; helper driver test now expects background delivery; helper
+  install --uninstall removes user-local p5 and legacy plugin files.
+
+### Live verification so far (pre-QA-fix build .4)
+
+- Staged .4, restarted daemon, `kwin-capture on` migrated p4→p5: status
+  `loaded (protocol 5), starts with KWin`; kwinrc only p5Enabled.
+- Background KWin `move_cursor` on native Wayland PyQt probe: probe received
+  enter/hover (hovered true, local x300 y172 for requested 300,200 including
+  28px decoration), active window stayed OpenCode; `get_window_state` before red
+  (179,38,30) after green (24,165,88), 640x448.
+- No-target move released hover (probe hovered false); click after held hover
+  succeeded path kwin_target, wall ~107 ms, observed generic commit +2.
+- Exposed probe: helper GetWindowExposureRect fully_exposed true frame
+  640,448 at 640,302; live capture green 640x448.
+- CLI `--session` persistent snapshot + click with --no-auto-snapshot succeeded;
+  anonymous auto-snapshot click succeeded; output screenshot_context works.
+- Tracker live: capture_gate frame capture_id 1, track init with capture_id
+  returned captured_at/captured_mono_ms/capture_us, state tracking, backend
+  nano, usable true, last_sample_age 479 ms; update/predict state tracking and
+  usable true.
+- Build .4b in progress after QA fixes; need restage, live recheck, full tests,
+  patch regen, skills sync, final response.
+
+### Final verification (2026-12-21 post-QA build .4b)
+
+- Staged rebuild `.4` (`cua-driver 0.76.5-nightly.20261220.4`), daemon restarted;
+  KWin helper `loaded (protocol 5), starts with KWin`.
+- Live KWin background hover on native Wayland PyQt probe:
+  `move_cursor` window target with desktop-frame coords delivered hover
+  (`hovered:true`, local 300,172 requested 300,200 including 28px decoration),
+  active window remained OpenCode; before capture red (179,38,30), after
+  capture green (24,165,88), both 640x448. No-target move and end_session both
+  released hover (`hovered:false`). Exposed probe GetWindowExposureRect
+  fully_exposed true, frame 640x448 at 640,302.
+- Warm background KWin click wall latency: 54 ms (first after process setup
+  107–109 ms), down from ~250–300 ms before trust-cache fix; action result
+  `observed_change:true` generic wording; repeated observed-active clicks no
+  longer blocked by repeat guard.
+- CLI `--session` persistent snapshot + click with `--no-auto-snapshot`
+  succeeded; anonymous auto-snapshot now requests `max_image_dimension:0`
+  and succeeded; output screenshot_context works.
+- Tracker live: capture_gate frame capture_id, track init with capture_id
+  returns captured_at/mono/us, backend nano, usable true; update/predict usable.
+- Final tests: cua-driver-core lib 1756 passed/2 ignored; cua-driver binary
+  462 passed; platform-linux 1272 passed/1 pre-existing overlay timing flake
+  (overlay::tests::unreported_arrival_releases_the_waiter_after_the_cap,
+  unrelated); contract parity, guide, contract-generator --check passed;
+  helper C++ built locally p5; Python/shell helper test scripts py_compile/
+  bash -n passed. Live helper hover/capture/CLI/tracker tests substituted for
+  the podman helper suite.
+- Residual QA notes not changed: KWin helper D-Bus methods trust same-user
+  session peers (pre-existing architecture), raw synthetic streams share real
+  seat wl_pointer/keyboard resources (pre-existing), helper-side closeStream
+  key-release/implicit-grab edge cases and relative motion scaling need a
+  future helper ABI bump/reload; public ActionResult projection does not expose
+  raw hover_delivered/path fields (text summary and delivery route carry it);
+  overlay timing test remains timing-flaky in this environment.
